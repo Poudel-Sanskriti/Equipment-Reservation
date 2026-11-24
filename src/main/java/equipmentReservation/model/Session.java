@@ -105,6 +105,17 @@ public class Session extends AbstractModel {
     }
 
     /**
+     * Checks that someone is signed in, whatever their role (FR-02).
+     *
+     * @throws AuthorizationException if nobody is signed in
+     */
+    public void requireSignedIn() throws AuthorizationException {
+        if (currentUser == null) {
+            throw new AuthorizationException("Please sign in first.");
+        }
+    }
+
+    /**
      * Checks that a user with the given role is signed in (NFR-08).
      *
      * @param role the role the operation needs
@@ -112,9 +123,7 @@ public class Session extends AbstractModel {
      *                                user has a different role
      */
     public void requireRole(Role role) throws AuthorizationException {
-        if (currentUser == null) {
-            throw new AuthorizationException("Please sign in first.");
-        }
+        requireSignedIn();
         if (currentUser.getRole() != role) {
             throw new AuthorizationException("This action is only available to "
                     + (role == Role.ADMIN ? "administrators" : "borrowers") + ".");

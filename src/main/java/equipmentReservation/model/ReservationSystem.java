@@ -1,0 +1,181 @@
+package equipmentReservation.model;
+
+import equipmentReservation.model.persistence.Database;
+import equipmentReservation.model.persistence.EquipmentRepository;
+import equipmentReservation.model.persistence.ReservationRepository;
+import equipmentReservation.util.DateTimes;
+import java.awt.event.ActionEvent;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.TreeSet;
+
+/**
+ * The main model the controllers talk to: catalog search (FR-03 to FR-05),
+ * creating reservations (FR-08, FR-11, FR-13, FR-14) and the signed-in
+ * borrower's reservations (FR-19). Every operation checks the session's role
+ * first (NFR-08). Listeners are notified when a reservation is created.
+ */
+public class ReservationSystem extends AbstractModel {
+
+    /** Command sent to listeners after a reservation is created. */
+    public static final String RESERVATION_ADDED = "reservationAdded";
+
+    /** Where all data is stored. */
+    private final Database db;
+
+    /** Who is signed in. */
+    private final Session session;
+
+    /** Loads equipment. */
+    private final EquipmentRepository equipment;
+
+    /** Loads and saves reservations. */
+    private final ReservationRepository reservations;
+
+    /** Source of the current time; replaceable in tests. */
+    private final Clock clock;
+
+    /**
+     * Creates the system using the computer's clock.
+     *
+     * @param db      the database
+     * @param session who is signed in
+     */
+    public ReservationSystem(Database db, Session session) {
+        this(db, session, Clock.systemDefaultZone());
+    }
+
+    /**
+     * Creates the system with a given clock (used by tests).
+     *
+     * @param db      the database
+     * @param session who is signed in
+     * @param clock   source of the current time
+     */
+    public ReservationSystem(Database db, Session session, Clock clock) {
+        this.db = Objects.requireNonNull(db, "db");
+        this.session = Objects.requireNonNull(session, "session");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.equipment = new EquipmentRepository(db);
+        this.reservations = new ReservationRepository(db);
+    }
+
+    /**
+     * Returns the session this system checks roles against.
+     *
+     * @return the session
+     */
+    public Session getSession() {
+        return session;
+    }
+
+    /**
+     * Searches the catalog (FR-04, FR-05). The name match is case-insensitive
+     * and partial; a blank name or a {@code null} category means "any".
+     *
+     * @param nameQuery part of the item name, or blank for all names
+     * @param category  exact category, or {@code null} for all categories
+     * @return matching items ordered by id; empty if none match
+     * @throws AuthorizationException if nobody is signed in
+     * @throws SQLException           if the catalog cannot be loaded
+     */
+    public List<Equipment> searchCatalog(String nameQuery, String category)
+            throws AuthorizationException, SQLException {
+        session.requireSignedIn();
+        String needle = nameQuery == null ? "" : nameQuery.trim().toLowerCase(Locale.ROOT);
+        List<Equipment> matches = new ArrayList<>();
+        for (Equipment e : equipment.findAll()) {
+            boolean nameOk = needle.isEmpty() || e.getName().toLowerCase(Locale.ROOT).contains(needle);
+            boolean categoryOk = category == null || e.getCategory().equals(category);
+            if (nameOk && categoryOk) {
+                matches.add(e);
+            }
+        }
+        return matches;
+    }
+
+    /**
+     * Returns every category in the catalog, sorted, for the category filter (FR-05).
+     *
+     * @return the distinct categories
+     * @throws AuthorizationException if nobody is signed in
+     * @throws SQLException           if the catalog cannot be loaded
+     */
+    public List<String> getCategories() throws AuthorizationException, SQLException {
+        session.requireSignedIn();
+        TreeSet<String> categories = new TreeSet<>();
+        for (Equipment e : equipment.findAll()) {
+            categories.add(e.getCategory());
+        }
+        return new ArrayList<>(categories);
+    }
+
+    /**
+     * Creates a reservation for the signed-in borrower (FR-08, FR-11, FR-13).
+     * The overlap check and the save run in one transaction, so two
+     * overlapping requests cannot both be saved.
+     *
+     * @param equipmentId the item to reserve
+     * @param start       start of the period
+     * @param end         end of the period; must be after {@code start}
+     * @return the new, active reservation
+     * @throws AuthorizationException       if the signed-in user is not a borrower
+     * @throws ValidationException          if start or end is missing, or end is not after start
+     * @throws NotFoundException            if the item does not exist
+     * @throws ReservationConflictException if an active reservation for the item overlaps the period
+     * @throws SQLException                 if the database operation fails
+     */
+    public Reservation reserve(String equipmentId, LocalDateTime start, LocalDateTime end)
+            throws AuthorizationException, ValidationException, NotFoundException,
+            ReservationConflictException, SQLException {
+        session.requireRole(Role.BORROWER);
+        if (start == null) {
+            throw new ValidationException("Start time is required.");
+        }
+        if (end == null) {
+            throw new ValidationException("End time is required.");
+        }
+        if (!end.isAfter(start)) {
+            throw new ValidationException("End time must be later than the start time.");
+        }
+        Equipment item = equipment.findById(equipmentId);
+        User borrower = session.getCurrentUser();
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
+        Reservation[] created = new Reservation[1];
+        db.<ReservationConflictException>inTransaction(conn -> {
+            for (Reservation other : reservations.findActiveByEquipment(conn, item.getId())) {
+                if (other.overlaps(start, end)) {
+                    throw new ReservationConflictException(item.getId() + " is already reserved from "
+                            + DateTimes.format(other.getStart()) + " to " + DateTimes.format(other.getEnd())
+                            + ". Choose a time that does not overlap.");
+                }
+            }
+            try {
+                created[0] = new Reservation(reservations.nextId(conn), borrower, item, start, end, now);
+            } catch (ValidationException e) {
+                throw new IllegalStateException(e);
+            }
+            reservations.save(conn, created[0]);
+        });
+        notifyChanged(new ModelEvent(this, ActionEvent.ACTION_PERFORMED, RESERVATION_ADDED));
+        return created[0];
+    }
+
+    /**
+     * Returns the signed-in borrower's reservations, ordered by start (FR-19).
+     *
+     * @return the borrower's reservations; empty if there are none
+     * @throws AuthorizationException if the signed-in user is not a borrower
+     * @throws SQLException           if the reservations cannot be loaded
+     */
+    public List<Reservation> getMyReservations() throws AuthorizationException, SQLException {
+        session.requireRole(Role.BORROWER);
+        return reservations.findByBorrower(session.getCurrentUser().getUsername());
+    }
+}

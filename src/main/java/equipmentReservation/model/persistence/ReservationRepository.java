@@ -169,6 +169,24 @@ public class ReservationRepository {
     }
 
     /**
+     * Returns a new, unused reservation id such as {@code R-1001} (FR-13).
+     * Rows are never deleted, so counting them gives a number that has not
+     * been used. Call it inside the same transaction that saves the
+     * reservation, so two writers cannot get the same id.
+     *
+     * @param conn an open connection, inside a transaction
+     * @return the next reservation id
+     * @throws SQLException if the query fails
+     */
+    public String nextId(Connection conn) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM reservations");
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            return "R-" + (1001 + rs.getInt(1));
+        }
+    }
+
+    /**
      * Runs a SELECT with one string parameter and maps every row.
      *
      * @param conn  an open connection
