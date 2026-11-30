@@ -9,6 +9,7 @@ import equipmentReservation.model.ValidationException;
 import equipmentReservation.util.DateTimes;
 import equipmentReservation.view.ReserveDialog;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 /**
@@ -46,7 +47,82 @@ public class ReserveController extends AbstractController {
         switch (option) {
             case "confirm" -> confirm(view);
             case "cancel" -> view.dispose();
+            case "plus1h" -> quickEnd(view, Duration.ofHours(1));
+            case "plus2h" -> quickEnd(view, Duration.ofHours(2));
+            case "plus4h" -> quickEnd(view, Duration.ofHours(4));
+            case "plus1d" -> quickEnd(view, Duration.ofDays(1));
+            case "resetEnd" -> resetEnd(view);
             default -> throw new IllegalArgumentException("Unknown gesture: " + option);
+        }
+    }
+
+    /**
+     * Works out the start plus a duration, in the {@value DateTimes#PATTERN}
+     * format (FR-39). Used by the Reset button.
+     *
+     * @param startText the text in the Start field
+     * @param duration  how long the reservation should last
+     * @return the end time as text
+     * @throws ValidationException if the start is not a valid date and time (NFR-04)
+     */
+    public static String endAfter(String startText, Duration duration) throws ValidationException {
+        return DateTimes.format(DateTimes.parse(startText).plus(duration));
+    }
+
+    /**
+     * Works out the new end time when a quick-duration button is clicked: the
+     * current End plus the duration, so repeated clicks add up. If the End is
+     * empty, invalid or not after the Start, the duration is added to the
+     * Start instead.
+     *
+     * @param startText the text in the Start field
+     * @param endText   the text in the End field
+     * @param duration  how much time to add
+     * @return the new end time as text
+     * @throws ValidationException if the start is not a valid date and time (NFR-04)
+     */
+    public static String extendEnd(String startText, String endText, Duration duration)
+            throws ValidationException {
+        LocalDateTime start = DateTimes.parse(startText);
+        LocalDateTime base = start;
+        try {
+            LocalDateTime end = DateTimes.parse(endText);
+            if (end.isAfter(start)) {
+                base = end;
+            }
+        } catch (ValidationException e) {
+            // an empty or invalid End counts from the Start
+        }
+        return DateTimes.format(base.plus(duration));
+    }
+
+    /**
+     * Adds a duration to the End field, or marks the Start field if it is not
+     * a valid time.
+     *
+     * @param view     the reservation form
+     * @param duration how much time to add
+     */
+    private void quickEnd(ReserveDialog view, Duration duration) {
+        try {
+            view.setEndText(extendEnd(view.getStartText(), view.getEndText(), duration));
+            view.clearError();
+        } catch (ValidationException e) {
+            view.showFieldError("start", "Start: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Sets the End field back to the default: Start + 2 hours.
+     *
+     * @param view the reservation form
+     */
+    private void resetEnd(ReserveDialog view) {
+        try {
+            view.setEndText(endAfter(view.getStartText(), Duration.ofHours(2)));
+            view.clearError();
+        } catch (ValidationException e) {
+            view.showFieldError("start", "Start: " + e.getMessage());
         }
     }
 

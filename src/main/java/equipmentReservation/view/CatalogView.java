@@ -8,7 +8,12 @@ import equipmentReservation.model.User;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -19,6 +24,9 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.RowSorter.SortKey;
+import javax.swing.SortOrder;
+import javax.swing.table.TableRowSorter;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -58,6 +66,31 @@ public class CatalogView extends JFrameView {
     /** Error, empty-result and confirmation messages. */
     private final JLabel message = Ui.messageBox();
 
+    /** Sort options shown in the "Sort by" dropdown. */
+    private static final String[] SORT_OPTIONS = {
+        "ID", "Name (A–Z)", "Name (Z–A)", "Category", "Condition", "Status"};
+
+    /** The "Sort by" dropdown; the only way to change the order. */
+    private final JComboBox<String> sortBy = new JComboBox<>(SORT_OPTIONS);
+
+    /** "Showing N of T items". */
+    private final JLabel count = new JLabel(" ");
+
+    /** Details panel: the selected item's name. */
+    private final JLabel detailName = new JLabel();
+
+    /** Details panel: id and category. */
+    private final JLabel detailId = new JLabel();
+
+    /** Details panel: description. */
+    private final JLabel detailDescription = new JLabel();
+
+    /** Details panel: condition and status. */
+    private final JLabel detailState = new JLabel();
+
+    /** The items currently in the table, by id, for the details panel. */
+    private final transient Map<String, Equipment> shown = new LinkedHashMap<>();
+
     /**
      * Builds the catalog window for the signed-in user.
      *
@@ -95,6 +128,10 @@ public class CatalogView extends JFrameView {
         row1.add(Box.createHorizontalStrut(8));
         row1.add(new JLabel("Category"));
         row1.add(category);
+        row1.add(Box.createHorizontalStrut(8));
+        row1.add(new JLabel("Sort by"));
+        row1.add(sortBy);
+        sortBy.addActionListener(e -> applySort());
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         row2.add(new JLabel("Start"));
         row2.add(start);
@@ -118,6 +155,23 @@ public class CatalogView extends JFrameView {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
         table.getColumnModel().getColumn(4).setCellRenderer(Ui.statusRenderer());
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                showDetails();
+            }
+        });
+        if (!user.isAdmin()) {
+            table.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    int row = table.rowAtPoint(e.getPoint());
+                    if (e.getClickCount() == 2 && row >= 0) {
+                        table.setRowSelectionInterval(row, row);
+                        send("reserveSelected");
+                    }
+                }
+            });
+        }
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(740, 300));
         scroll.setBorder(BorderFactory.createCompoundBorder(
@@ -140,10 +194,27 @@ public class CatalogView extends JFrameView {
             actions.add(mine);
             actions.add(reserve);
         }
-        JPanel bottom = new JPanel(new BorderLayout(0, 4));
-        bottom.setBorder(BorderFactory.createEmptyBorder(4, 10, 8, 10));
-        bottom.add(message, BorderLayout.NORTH);
+        detailName.setFont(detailName.getFont().deriveFont(Font.BOLD, detailName.getFont().getSize2D() + 2));
+        JPanel details = new JPanel();
+        details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
+        details.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createTitledBorder("Item details"), BorderFactory.createEmptyBorder(2, 8, 6, 8)));
+        details.add(detailName);
+        details.add(detailId);
+        details.add(Box.createVerticalStrut(4));
+        details.add(detailDescription);
+        details.add(Box.createVerticalStrut(4));
+        details.add(detailState);
+        showDetails();
+
+        JPanel bottom = new JPanel(new BorderLayout(0, 6));
+        bottom.setBorder(BorderFactory.createEmptyBorder(6, 12, 8, 12));
+        bottom.add(details, BorderLayout.NORTH);
+        bottom.add(message, BorderLayout.CENTER);
         bottom.add(actions, BorderLayout.SOUTH);
+
+        count.setBorder(BorderFactory.createEmptyBorder(0, 14, 4, 14));
+        top.add(count, BorderLayout.SOUTH);
 
         getContentPane().add(top, BorderLayout.NORTH);
         getContentPane().add(scroll, BorderLayout.CENTER);
@@ -197,21 +268,78 @@ public class CatalogView extends JFrameView {
     }
 
     /**
-     * Shows items in the table; shows the empty-result message when there are none (FR-04).
+     * Shows items in the table and the result count; shows the empty-result
+     * message when there are none (FR-04).
      *
      * @param items the items to show
+     * @param total how many items the whole catalog has
      */
-    public void showResults(List<Equipment> items) {
+    public void showResults(List<Equipment> items, int total) {
         DefaultTableModel m = (DefaultTableModel) table.getModel();
+        table.clearSelection();
+        table.setRowSorter(null);
         m.setRowCount(0);
+        shown.clear();
+        count.setText("<html>Showing <b>" + items.size() + "</b> of <b>" + total + "</b> items</html>");
         for (Equipment e : items) {
+            shown.put(e.getId(), e);
             m.addRow(new Object[] {e.getId(), e.getName(), e.getCategory(), Ui.pretty(e.getCondition()),
                 Ui.pretty(e.getOperationalStatus()), NOT_YET});
         }
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(m);
+        for (int col = 0; col < m.getColumnCount(); col++) {
+            sorter.setSortable(col, false);
+        }
+        table.setRowSorter(sorter);
+        applySort();
         Ui.fitColumns(table);
         if (items.isEmpty()) {
             Ui.showInfo(message, "No equipment matches your search.");
         }
+    }
+
+    /**
+     * Orders the table by the option chosen in "Sort by". Category, Condition
+     * and Status break ties by name. Clicking a heading does not sort.
+     */
+    private void applySort() {
+        if (!(table.getRowSorter() instanceof TableRowSorter<?> sorter)) {
+            return;
+        }
+        SortKey byName = new SortKey(1, SortOrder.ASCENDING);
+        List<SortKey> keys = switch (sortBy.getSelectedIndex()) {
+            case 1 -> List.of(byName);
+            case 2 -> List.of(new SortKey(1, SortOrder.DESCENDING));
+            case 3 -> List.of(new SortKey(2, SortOrder.ASCENDING), byName);
+            case 4 -> List.of(new SortKey(3, SortOrder.ASCENDING), byName);
+            case 5 -> List.of(new SortKey(4, SortOrder.DESCENDING), byName);
+            default -> List.of(new SortKey(0, SortOrder.ASCENDING));
+        };
+        sorter.setSortKeys(keys);
+        showDetails();
+    }
+
+    /**
+     * Shows the selected item's name, id, category, description, condition and
+     * status in the details panel (FR-03), or a hint when nothing is selected.
+     */
+    private void showDetails() {
+        Equipment e = shown.get(String.valueOf(getSelectedEquipmentId()));
+        if (e == null) {
+            detailName.setText("No item selected");
+            detailId.setText("Select an item to see its details.");
+            detailDescription.setText(" ");
+            detailState.setText(" ");
+            return;
+        }
+        detailName.setText(e.getName());
+        detailId.setText(e.getId() + " · " + e.getCategory());
+        String description = e.getDescription().isBlank() ? "No description." : e.getDescription();
+        detailDescription.setText("<html><body style='width:520px'>" + description.replace("&", "&amp;")
+                .replace("<", "&lt;") + "</body></html>");
+        String color = e.isOperational() ? "#1E7B3A" : "#B01E2B";
+        detailState.setText("<html>Condition: <b>" + Ui.pretty(e.getCondition()) + "</b> &nbsp; Status: <b>"
+                + "<font color='" + color + "'>" + Ui.pretty(e.getOperationalStatus()) + "</font></b></html>");
     }
 
     /**
@@ -221,7 +349,12 @@ public class CatalogView extends JFrameView {
      */
     public String getSelectedEquipmentId() {
         int row = table.getSelectedRow();
-        return row < 0 ? null : table.getModel().getValueAt(table.convertRowIndexToModel(row), 0).toString();
+        if (row < 0 || row >= table.getRowCount()) {
+            return null;
+        }
+        int modelRow = table.convertRowIndexToModel(row);
+        return modelRow < 0 || modelRow >= table.getModel().getRowCount()
+                ? null : table.getModel().getValueAt(modelRow, 0).toString();
     }
 
     /**

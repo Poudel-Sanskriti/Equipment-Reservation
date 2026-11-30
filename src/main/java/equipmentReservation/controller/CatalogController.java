@@ -76,7 +76,8 @@ public class CatalogController extends AbstractController {
         CatalogView view = (CatalogView) getView();
         view.clearMessage();
         try {
-            view.showResults(system.searchCatalog(view.getNameQuery(), view.getSelectedCategory()));
+            int total = system.searchCatalog("", null).size();
+            view.showResults(system.searchCatalog(view.getNameQuery(), view.getSelectedCategory()), total);
         } catch (AuthorizationException e) {
             view.showError(e.getMessage());
         } catch (SQLException e) {

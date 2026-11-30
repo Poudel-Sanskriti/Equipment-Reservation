@@ -78,7 +78,23 @@ public class ReserveDialog extends JFrameView {
         c.gridy = 2;
         form.add(end, c);
         c.gridy = 3;
-        JLabel hint = new JLabel("Format: " + DateTimes.PATTERN);
+        JPanel quick = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        String[][] durations = {{"+1 h", "plus1h"}, {"+2 h", "plus2h"}, {"+4 h", "plus4h"}, {"+1 day", "plus1d"}};
+        for (String[] d : durations) {
+            JButton b = new JButton(d[0]);
+            b.setMargin(new Insets(1, 6, 1, 6));
+            b.setToolTipText("Add " + d[0].substring(1) + " to End");
+            b.addActionListener(e -> send(d[1]));
+            quick.add(b);
+        }
+        JButton reset = new JButton("Reset");
+        reset.setMargin(new Insets(1, 6, 1, 6));
+        reset.setToolTipText("Set End back to Start + 2 h");
+        reset.addActionListener(e -> send("resetEnd"));
+        quick.add(reset);
+        form.add(quick, c);
+        c.gridy = 4;
+        JLabel hint = new JLabel("Each click adds to End.  Format: " + DateTimes.PATTERN);
         hint.setFont(hint.getFont().deriveFont(Font.ITALIC, hint.getFont().getSize2D() - 1));
         form.add(hint, c);
 
@@ -128,6 +144,24 @@ public class ReserveDialog extends JFrameView {
      */
     public String getEndText() {
         return end.getText();
+    }
+
+    /**
+     * Replaces the text in the End field.
+     *
+     * @param text the new end time
+     */
+    public void setEndText(String text) {
+        end.setText(text);
+    }
+
+    /**
+     * Hides the error message and removes any red field marks.
+     */
+    public void clearError() {
+        Ui.markField(start, false);
+        Ui.markField(end, false);
+        Ui.clear(message);
     }
 
     /**
