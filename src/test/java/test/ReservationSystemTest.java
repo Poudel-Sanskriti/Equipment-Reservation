@@ -69,8 +69,8 @@ class ReservationSystemTest {
     void searchIsCaseInsensitiveAndPartial() throws Exception {
         session.signIn("jsmith", "password1");
         assertEquals(List.of("EQ-002"), ids(system.searchCatalog("macbook", null)));
-        assertEquals(List.of("EQ-004", "EQ-005", "EQ-006"), ids(system.searchCatalog("", "Camera")));
-        assertEquals(10, system.searchCatalog("  ", null).size());
+        assertEquals(List.of("EQ-004", "EQ-005", "EQ-006", "EQ-013"), ids(system.searchCatalog("", "Camera")));
+        assertEquals(24, system.searchCatalog("  ", null).size());
     }
 
     @Test
@@ -83,7 +83,7 @@ class ReservationSystemTest {
     @Test
     void categoriesAreSortedAndDistinct() throws Exception {
         session.signIn("admin1", "admin123");
-        assertEquals(List.of("Calculator", "Camera", "Laptop", "Projector"), system.getCategories());
+        assertEquals(List.of("Audio", "Calculator", "Camera", "Laptop", "Projector", "Tablet"), system.getCategories());
     }
 
     @Test

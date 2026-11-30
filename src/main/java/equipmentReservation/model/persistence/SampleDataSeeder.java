@@ -15,7 +15,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Fills an empty database with demo accounts and equipment, so the
+ * Fills an empty database with demo accounts and 24 equipment items in six
+ * categories (Laptop, Camera, Projector, Calculator, Tablet, Audio), so the
  * application has something to show on its first run. A database that
  * already has users is never changed.
  *
@@ -42,7 +43,21 @@ public class SampleDataSeeder {
             new String[] {"EQ-007", "Epson PowerLite", "Projector", "HDMI cable included", "GOOD", "OPERATIONAL"},
             new String[] {"EQ-008", "BenQ Portable Projector", "Projector", "Carry bag", "GOOD", "OPERATIONAL"},
             new String[] {"EQ-009", "TI-84 Plus CE", "Calculator", "Graphing calculator", "GOOD", "OPERATIONAL"},
-            new String[] {"EQ-010", "Casio fx-991EX", "Calculator", "Scientific calculator", "GOOD", "OPERATIONAL"});
+            new String[] {"EQ-010", "Casio fx-991EX", "Calculator", "Scientific calculator", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-011", "HP EliteBook 840", "Laptop", "14-inch, USB-C docking adapter included", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-012", "Chromebook Plus", "Laptop", "For short loans; battery lasts about 8 hours", "FAIR", "OPERATIONAL"},
+            new String[] {"EQ-013", "Sony ZV-1 Vlog Camera", "Camera", "Compact camera with tripod grip and windscreen", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-014", "ViewSonic Classroom Projector", "Projector", "Bulb dims after an hour; awaiting inspection", "FAIR", "NON_OPERATIONAL"},
+            new String[] {"EQ-015", "TI-Nspire CX II", "Calculator", "Graphing calculator; exam mode available", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-016", "HP 12C Financial Calculator", "Calculator", "For finance and accounting courses", "FAIR", "OPERATIONAL"},
+            new String[] {"EQ-017", "iPad Air", "Tablet", "Apple Pencil and keyboard case included", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-018", "Samsung Galaxy Tab S9", "Tablet", "11-inch, S Pen included", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-019", "Microsoft Surface Go 3", "Tablet", "Type cover included; small crack on bezel", "FAIR", "OPERATIONAL"},
+            new String[] {"EQ-020", "Amazon Fire HD 10 Tablet", "Tablet", "For reading course e-books", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-021", "Blue Yeti USB Microphone", "Audio", "Podcast microphone with desk stand", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-022", "Rode Wireless GO II Microphone", "Audio", "Two clip-on transmitters and a receiver", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-023", "JBL Flip 6 Bluetooth Speaker", "Audio", "Portable speaker; charger included", "GOOD", "OPERATIONAL"},
+            new String[] {"EQ-024", "Sony WH-1000XM5 Headphones", "Audio", "Noise-cancelling; carry case included", "FAIR", "OPERATIONAL"});
 
     /** The database to fill. */
     private final Database db;
