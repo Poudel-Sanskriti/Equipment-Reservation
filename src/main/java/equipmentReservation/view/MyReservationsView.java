@@ -55,7 +55,7 @@ public class MyReservationsView extends JFrameView {
 
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(760, 220));
-        int[] widths = {80, 200, 125, 125, 125, 80};
+        int[] widths = {105, 190, 125, 125, 120, 80};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
@@ -100,6 +100,7 @@ public class MyReservationsView extends JFrameView {
                 DateTimes.format(r.getStart()), DateTimes.format(r.getEnd()), NOT_YET,
                 Ui.pretty(r.getStatus())});
         }
+        Ui.fitColumns(table);
         if (list.isEmpty()) {
             Ui.showInfo(message, "You have no reservations yet. Reserve an item from the catalog.");
         } else {

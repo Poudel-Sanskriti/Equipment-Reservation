@@ -53,6 +53,9 @@ final class Ui {
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
     }
 
+    /** Client property holding a field's original border, restored after an error. */
+    private static final String ORIGINAL_BORDER = "originalBorder";
+
     /** Client property holding the width, in pixels, at which a message box wraps. */
     private static final String WRAP = "wrapWidth";
 
@@ -160,8 +163,8 @@ final class Ui {
     }
 
     /**
-     * Builds the header bar: screen name on the left, the signed-in user and
-     * a Sign out button on the right (FR-02).
+     * Builds the header band for a signed-in screen: app name and screen name
+     * on the left, the signed-in user and a Sign out button on the right (FR-02).
      *
      * @param screen  the screen name
      * @param user    the signed-in user
@@ -169,18 +172,51 @@ final class Ui {
      * @return the header panel
      */
     static JPanel header(String screen, User user, JButton signOut) {
-        JPanel header = new JPanel(new BorderLayout());
-        header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Color.LIGHT_GRAY),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
-        JLabel name = new JLabel(screen);
-        name.setFont(name.getFont().deriveFont(Font.BOLD));
-        header.add(name, BorderLayout.WEST);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        right.add(new JLabel("Signed in: " + user.getUsername() + " (" + pretty(user.getRole()) + ")"));
+        JPanel band = band(screen, null);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        right.setOpaque(false);
+        JLabel who = new JLabel("Signed in as " + user.getUsername() + " (" + pretty(user.getRole()) + ")");
+        who.setForeground(Color.WHITE);
+        right.add(who);
         right.add(signOut);
-        header.add(right, BorderLayout.EAST);
-        return header;
+        JPanel east = new JPanel(new java.awt.GridBagLayout());
+        east.setOpaque(false);
+        east.add(right);
+        band.add(east, BorderLayout.EAST);
+        return band;
+    }
+
+    /**
+     * Builds the dark-blue band shown at the top of every screen: the
+     * application name in small text above the screen name in bold.
+     *
+     * @param screen   the screen name
+     * @param subtitle an optional line under the screen name, or {@code null}
+     * @return the band panel
+     */
+    static JPanel band(String screen, String subtitle) {
+        JPanel band = new JPanel(new BorderLayout());
+        band.setBackground(Theme.BRAND);
+        band.setOpaque(true);
+        band.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
+        JPanel text = new JPanel();
+        text.setOpaque(false);
+        text.setLayout(new javax.swing.BoxLayout(text, javax.swing.BoxLayout.Y_AXIS));
+        JLabel app = new JLabel(APP_NAME.toUpperCase(Locale.ROOT));
+        app.setForeground(Theme.BRAND_LIGHT);
+        app.setFont(app.getFont().deriveFont(Font.BOLD, 10f));
+        JLabel name = new JLabel(screen);
+        name.setForeground(Color.WHITE);
+        name.setFont(name.getFont().deriveFont(Font.BOLD, 18f));
+        text.add(app);
+        text.add(name);
+        if (subtitle != null) {
+            JLabel sub = new JLabel(subtitle);
+            sub.setForeground(Theme.BRAND_LIGHT);
+            text.add(sub);
+        }
+        band.add(text, BorderLayout.WEST);
+        return band;
     }
 
     /**
@@ -199,10 +235,46 @@ final class Ui {
             }
         };
         JTable table = new JTable(model);
+        table.setRowHeight(24);
+        table.getTableHeader().setFont(table.getTableHeader().getFont().deriveFont(Font.BOLD));
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
         table.setFillsViewportHeight(true);
         return table;
+    }
+
+    /**
+     * Sizes every column to fit its heading and its widest value, measured
+     * with the fonts of the computer it runs on, so dates and statuses are
+     * never cut off. Widens the window if the columns need more room.
+     *
+     * @param table the table, already filled with data
+     */
+    static void fitColumns(JTable table) {
+        int total = 0;
+        for (int col = 0; col < table.getColumnCount(); col++) {
+            javax.swing.table.TableColumn column = table.getColumnModel().getColumn(col);
+            javax.swing.table.TableCellRenderer header = column.getHeaderRenderer() != null
+                    ? column.getHeaderRenderer() : table.getTableHeader().getDefaultRenderer();
+            int width = header.getTableCellRendererComponent(table, column.getHeaderValue(),
+                    false, false, -1, col).getPreferredSize().width;
+            for (int row = 0; row < table.getRowCount(); row++) {
+                java.awt.Component c = table.prepareRenderer(table.getCellRenderer(row, col), row, col);
+                width = Math.max(width, c.getPreferredSize().width);
+            }
+            width += 18;
+            column.setMinWidth(Math.min(width, 60));
+            column.setPreferredWidth(width);
+            total += width;
+        }
+        java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(table);
+        int needed = total + 60;
+        if (window != null && window.getWidth() < needed) {
+            window.setSize(needed, window.getHeight());
+            if (window.isShowing()) {
+                window.validate();
+            }
+        }
     }
 
     /**
@@ -234,7 +306,42 @@ final class Ui {
      * @param error {@code true} to mark it, {@code false} to clear the mark
      */
     static void markField(JComponent c, boolean error) {
-        c.setBorder(error ? BorderFactory.createLineBorder(ERROR_FG, 2)
-                : javax.swing.UIManager.getBorder("TextField.border"));
+        if (c.getClientProperty(ORIGINAL_BORDER) == null) {
+            c.putClientProperty(ORIGINAL_BORDER, c.getBorder());
+        }
+        javax.swing.border.Border original = (javax.swing.border.Border) c.getClientProperty(ORIGINAL_BORDER);
+        if (error) {
+            java.awt.Insets in = original == null ? new java.awt.Insets(4, 4, 4, 4) : original.getBorderInsets(c);
+            c.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ERROR_FG, 2),
+                    BorderFactory.createEmptyBorder(Math.max(0, in.top - 2), Math.max(0, in.left - 2),
+                            Math.max(0, in.bottom - 2), Math.max(0, in.right - 2))));
+        } else {
+            c.setBorder(original);
+        }
+    }
+
+    /**
+     * Creates a renderer that colours "Operational" green and
+     * "Non-operational" red, so unusable items stand out (FR-07).
+     *
+     * @return the cell renderer
+     */
+    static javax.swing.table.TableCellRenderer statusRenderer() {
+        return new javax.swing.table.DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean selected, boolean focused, int row, int column) {
+                java.awt.Component c = super.getTableCellRendererComponent(
+                        table, value, selected, focused, row, column);
+                if (!selected) {
+                    boolean down = value != null && value.toString().startsWith("Non");
+                    c.setForeground(down ? Theme.BAD : Theme.GOOD);
+                }
+                c.setFont(c.getFont().deriveFont(Font.BOLD));
+                return c;
+            }
+        };
     }
 }

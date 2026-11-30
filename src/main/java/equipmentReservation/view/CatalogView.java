@@ -46,10 +46,10 @@ public class CatalogView extends JFrameView {
     private final JComboBox<String> category = new JComboBox<>();
 
     /** Requested start (availability work). */
-    private final JTextField start = new JTextField(12);
+    private final JTextField start = new JTextField(14);
 
     /** Requested end (availability work). */
-    private final JTextField end = new JTextField(12);
+    private final JTextField end = new JTextField(14);
 
     /** Catalog table. */
     private final JTable table = Ui.table("ID", "Name", "Category", "Condition", "Status",
@@ -105,7 +105,7 @@ public class CatalogView extends JFrameView {
         row2.add(clear);
         JPanel filters = new JPanel();
         filters.setLayout(new BoxLayout(filters, BoxLayout.Y_AXIS));
-        filters.setBorder(BorderFactory.createEmptyBorder(6, 6, 4, 6));
+        filters.setBorder(BorderFactory.createEmptyBorder(10, 8, 6, 8));
         filters.add(row1);
         filters.add(row2);
 
@@ -117,10 +117,11 @@ public class CatalogView extends JFrameView {
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
+        table.getColumnModel().getColumn(4).setCellRenderer(Ui.statusRenderer());
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setPreferredSize(new Dimension(720, 260));
+        scroll.setPreferredSize(new Dimension(740, 300));
         scroll.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createEmptyBorder(0, 10, 0, 10), scroll.getBorder()));
+                BorderFactory.createEmptyBorder(0, 12, 0, 12), scroll.getBorder()));
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         if (user.isAdmin()) {
@@ -207,6 +208,7 @@ public class CatalogView extends JFrameView {
             m.addRow(new Object[] {e.getId(), e.getName(), e.getCategory(), Ui.pretty(e.getCondition()),
                 Ui.pretty(e.getOperationalStatus()), NOT_YET});
         }
+        Ui.fitColumns(table);
         if (items.isEmpty()) {
             Ui.showInfo(message, "No equipment matches your search.");
         }

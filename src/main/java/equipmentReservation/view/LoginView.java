@@ -25,13 +25,13 @@ public class LoginView extends JFrameView {
     private static final long serialVersionUID = 1L;
 
     /** Username field. */
-    private final JTextField username = new JTextField(18);
+    private final JTextField username = new JTextField(20);
 
     /** Password field. */
-    private final JPasswordField password = new JPasswordField(18);
+    private final JPasswordField password = new JPasswordField(20);
 
     /** Error message box. */
-    private final JLabel message = Ui.messageBox(260);
+    private final JLabel message = Ui.messageBox(300);
 
     /**
      * Builds the sign-in window.
@@ -43,9 +43,9 @@ public class LoginView extends JFrameView {
         super(session, controller);
         Ui.title(this, "Sign In");
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(14, 16, 8, 16));
+        form.setBorder(BorderFactory.createEmptyBorder(18, 22, 8, 22));
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 4, 4, 4);
+        c.insets = new Insets(6, 6, 6, 6);
         c.anchor = GridBagConstraints.WEST;
         c.gridx = 0;
         c.gridy = 0;
@@ -69,10 +69,11 @@ public class LoginView extends JFrameView {
         buttons.add(signIn);
 
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
-        bottom.setBorder(BorderFactory.createEmptyBorder(0, 16, 14, 16));
+        bottom.setBorder(BorderFactory.createEmptyBorder(0, 22, 18, 22));
         bottom.add(buttons, BorderLayout.NORTH);
         bottom.add(message, BorderLayout.SOUTH);
 
+        getContentPane().add(Ui.band("Sign In", "Sign in with your local account"), BorderLayout.NORTH);
         getContentPane().add(form, BorderLayout.CENTER);
         getContentPane().add(bottom, BorderLayout.SOUTH);
         getRootPane().setDefaultButton(signIn);

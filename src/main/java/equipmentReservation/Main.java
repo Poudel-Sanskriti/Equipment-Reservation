@@ -6,6 +6,7 @@ import equipmentReservation.model.Session;
 import equipmentReservation.model.persistence.Database;
 import equipmentReservation.model.persistence.SampleDataSeeder;
 import equipmentReservation.model.persistence.UserRepository;
+import equipmentReservation.view.Theme;
 import java.sql.SQLException;
 import java.time.Clock;
 import javax.swing.JOptionPane;
@@ -45,6 +46,9 @@ public final class Main {
         }
         Session session = new Session(new UserRepository(db));
         ReservationSystem system = new ReservationSystem(db, session);
-        SwingUtilities.invokeLater(() -> new AppNavigator(session, system, Clock.systemDefaultZone()).showLogin());
+        SwingUtilities.invokeLater(() -> {
+            Theme.install();
+            new AppNavigator(session, system, Clock.systemDefaultZone()).showLogin();
+        });
     }
 }

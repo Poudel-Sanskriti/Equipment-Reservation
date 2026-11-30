@@ -30,10 +30,10 @@ public class ReserveDialog extends JFrameView {
     private final transient Equipment item;
 
     /** Start field. */
-    private final JTextField start = new JTextField(14);
+    private final JTextField start = new JTextField(16);
 
     /** End field. */
-    private final JTextField end = new JTextField(14);
+    private final JTextField end = new JTextField(16);
 
     /** Error message box. */
     private final JLabel message = Ui.messageBox(300);
@@ -57,9 +57,9 @@ public class ReserveDialog extends JFrameView {
         end.setText(suggestedEnd);
 
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(14, 16, 6, 16));
+        form.setBorder(BorderFactory.createEmptyBorder(16, 22, 6, 22));
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 4, 4, 4);
+        c.insets = new Insets(6, 6, 6, 6);
         c.anchor = GridBagConstraints.WEST;
         c.gridx = 0;
         c.gridy = 0;
@@ -91,10 +91,11 @@ public class ReserveDialog extends JFrameView {
         buttons.add(confirm);
 
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
-        bottom.setBorder(BorderFactory.createEmptyBorder(0, 16, 12, 16));
+        bottom.setBorder(BorderFactory.createEmptyBorder(0, 22, 16, 22));
         bottom.add(message, BorderLayout.NORTH);
         bottom.add(buttons, BorderLayout.SOUTH);
 
+        getContentPane().add(Ui.band("Reserve Equipment", item.getCategory() + " · " + Ui.pretty(item.getCondition()) + " condition"), BorderLayout.NORTH);
         getContentPane().add(form, BorderLayout.CENTER);
         getContentPane().add(bottom, BorderLayout.SOUTH);
         getRootPane().setDefaultButton(confirm);
