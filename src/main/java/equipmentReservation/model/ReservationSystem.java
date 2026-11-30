@@ -17,7 +17,7 @@ import java.util.TreeSet;
 
 /**
  * The main model the controllers talk to: catalog search (FR-03 to FR-05),
- * creating reservations (FR-08, FR-11, FR-13, FR-14) and the signed-in
+ * creating reservations (FR-08, FR-09, FR-11, FR-13, FR-14) and the signed-in
  * borrower's reservations (FR-19). Every operation checks the session's role
  * first (NFR-08). Listeners are notified when a reservation is created.
  */
@@ -126,7 +126,8 @@ public class ReservationSystem extends AbstractModel {
      * @param end         end of the period; must be after {@code start}
      * @return the new, active reservation
      * @throws AuthorizationException       if the signed-in user is not a borrower
-     * @throws ValidationException          if start or end is missing, or end is not after start
+     * @throws ValidationException          if start or end is missing, end is not after start,
+     *                                      or the item is non-operational (FR-09)
      * @throws NotFoundException            if the item does not exist
      * @throws ReservationConflictException if an active reservation for the item overlaps the period
      * @throws SQLException                 if the database operation fails
@@ -145,6 +146,10 @@ public class ReservationSystem extends AbstractModel {
             throw new ValidationException("End time must be later than the start time.");
         }
         Equipment item = equipment.findById(equipmentId);
+        String unavailable = unavailableReason(item);
+        if (unavailable != null) {
+            throw new ValidationException(unavailable);
+        }
         User borrower = session.getCurrentUser();
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
         Reservation[] created = new Reservation[1];
@@ -165,6 +170,22 @@ public class ReservationSystem extends AbstractModel {
         });
         notifyChanged(new ModelEvent(this, ActionEvent.ACTION_PERFORMED, RESERVATION_ADDED));
         return created[0];
+    }
+
+    /**
+     * Tells why an item cannot be reserved, or {@code null} if it can (FR-09).
+     * This is the one place the wording lives, so the screen and the model
+     * give the same reason. Maintenance and checked-out items are added by the
+     * administrator work.
+     *
+     * @param item the item
+     * @return the reason, or {@code null} if the item can be reserved
+     */
+    public static String unavailableReason(Equipment item) {
+        if (!item.isOperational()) {
+            return item.getId() + " " + item.getName() + " is non-operational and cannot be reserved.";
+        }
+        return null;
     }
 
     /**

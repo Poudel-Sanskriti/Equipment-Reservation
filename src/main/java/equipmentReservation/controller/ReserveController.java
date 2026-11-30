@@ -151,7 +151,11 @@ public class ReserveController extends AbstractController {
             Reservation r = system.reserve(view.getItem().getId(), start, end);
             navigator.reservationCreated(view, r);
         } catch (ValidationException e) {
-            view.showFieldError("end", e.getMessage());
+            if (end.isAfter(start)) {
+                view.showError(e.getMessage());
+            } else {
+                view.showFieldError("end", e.getMessage());
+            }
         } catch (ReservationConflictException | NotFoundException | AuthorizationException e) {
             view.showError(e.getMessage());
         } catch (SQLException e) {

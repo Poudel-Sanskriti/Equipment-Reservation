@@ -70,6 +70,9 @@ public class CatalogView extends JFrameView {
     private static final String[] SORT_OPTIONS = {
         "ID", "Name (A–Z)", "Name (Z–A)", "Category", "Condition", "Status"};
 
+    /** Reserve Selected… button (borrowers only); disabled for items that cannot be reserved. */
+    private JButton reserveButton;
+
     /** The "Sort by" dropdown; the only way to change the order. */
     private final JComboBox<String> sortBy = new JComboBox<>(SORT_OPTIONS);
 
@@ -87,6 +90,9 @@ public class CatalogView extends JFrameView {
 
     /** Details panel: condition and status. */
     private final JLabel detailState = new JLabel();
+
+    /** Details panel: why the selected item cannot be reserved, shown in red; empty otherwise. */
+    private final JLabel detailNote = new JLabel(" ");
 
     /** The items currently in the table, by id, for the details panel. */
     private final transient Map<String, Equipment> shown = new LinkedHashMap<>();
@@ -189,6 +195,7 @@ public class CatalogView extends JFrameView {
         } else {
             JButton mine = new JButton("My Reservations");
             JButton reserve = new JButton("Reserve Selected…");
+            reserveButton = reserve;
             mine.addActionListener(e -> send("myReservations"));
             reserve.addActionListener(e -> send("reserveSelected"));
             actions.add(mine);
@@ -205,6 +212,10 @@ public class CatalogView extends JFrameView {
         details.add(detailDescription);
         details.add(Box.createVerticalStrut(4));
         details.add(detailState);
+        details.add(Box.createVerticalStrut(2));
+        detailNote.setForeground(Theme.BAD);
+        detailNote.setFont(detailNote.getFont().deriveFont(Font.BOLD));
+        details.add(detailNote);
         showDetails();
 
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
@@ -325,6 +336,12 @@ public class CatalogView extends JFrameView {
      */
     private void showDetails() {
         Equipment e = shown.get(String.valueOf(getSelectedEquipmentId()));
+        String reason = e == null ? null : ReservationSystem.unavailableReason(e);
+        if (reserveButton != null) {
+            reserveButton.setEnabled(reason == null);
+            reserveButton.setToolTipText(reason);
+        }
+        detailNote.setText(reason == null ? " " : "Can't be reserved: " + reason.replace(" and cannot be reserved", ""));
         if (e == null) {
             detailName.setText("No item selected");
             detailId.setText("Select an item to see its details.");

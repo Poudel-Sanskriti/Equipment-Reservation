@@ -100,6 +100,11 @@ public class CatalogController extends AbstractController {
             Equipment item = system.searchCatalog("", null).stream()
                     .filter(e -> e.getId().equals(id)).findFirst()
                     .orElseThrow(() -> new NotFoundException("Item " + id + " no longer exists."));
+            String unavailable = ReservationSystem.unavailableReason(item);
+            if (unavailable != null) {
+                view.showError(unavailable);
+                return;
+            }
             view.clearMessage();
             navigator.openReserveDialog(item);
         } catch (AuthorizationException | NotFoundException e) {

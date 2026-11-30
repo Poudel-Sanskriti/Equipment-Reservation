@@ -180,4 +180,27 @@ class ReservationSystemTest {
         assertFalse(r.overlaps(at(1, 12), at(1, 14)));
         assertFalse(r.overlaps(at(1, 8), at(1, 10)));
     }
+
+    @Test
+    void nonOperationalItemsCannotBeReserved() throws Exception {
+        session.signIn("jsmith", "password1");
+        for (String id : new String[] {"EQ-005", "EQ-014"}) {
+            ValidationException e = assertThrows(ValidationException.class,
+                    () -> system.reserve(id, at(1, 10), at(1, 12)));
+            assertTrue(e.getMessage().contains(id) && e.getMessage().contains("non-operational"), e.getMessage());
+        }
+        assertTrue(new ReservationRepository(db).findByBorrower("jsmith").isEmpty());
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void unavailableReasonNamesOnlyNonOperationalItems() throws Exception {
+        session.signIn("jsmith", "password1");
+        List<Equipment> all = system.searchCatalog("", null);
+        Equipment nikon = all.stream().filter(e -> e.getId().equals("EQ-005")).findFirst().orElseThrow();
+        Equipment canon = all.stream().filter(e -> e.getId().equals("EQ-004")).findFirst().orElseThrow();
+        assertEquals(null, ReservationSystem.unavailableReason(canon));
+        assertEquals("EQ-005 Nikon D3500 is non-operational and cannot be reserved.",
+                ReservationSystem.unavailableReason(nikon));
+    }
 }
