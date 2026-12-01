@@ -23,7 +23,8 @@ public class Database {
 
     /** Names of every table, used for the no-delete triggers. */
     private static final List<String> TABLES = List.of(
-            "users", "equipment", "reservations", "checkouts", "maintenance_records", "settings");
+            "users", "equipment", "reservations", "checkouts", "maintenance_records", "settings",
+            "equipment_service_history");
 
     /** SQL statements that create the schema; each is safe to run more than once. */
     private static final List<String> SCHEMA = List.of(
@@ -80,6 +81,14 @@ public class Database {
             CREATE TABLE IF NOT EXISTS settings (
                 key   TEXT PRIMARY KEY,
                 value TEXT NOT NULL
+            )""",
+            """
+            CREATE TABLE IF NOT EXISTS equipment_service_history (
+                id              INTEGER PRIMARY KEY,
+                equipment_id    TEXT NOT NULL REFERENCES equipment (id),
+                administrator   TEXT NOT NULL REFERENCES users (username),
+                restored_at     TEXT NOT NULL,
+                condition       TEXT NOT NULL CHECK (condition IN ('GOOD', 'FAIR'))
             )""",
             "INSERT OR IGNORE INTO settings (key, value) VALUES ('pickup_window_minutes', '30')");
 
