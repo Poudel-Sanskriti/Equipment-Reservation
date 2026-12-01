@@ -65,8 +65,9 @@ public class CatalogController extends AbstractController {
             case "reserveSelected" -> reserveSelected(view);
             case "myReservations" -> navigator.showMyReservations();
             case "signOut" -> navigator.signOut();
-            case "adminEquipment", "adminCheckout", "adminMaintenance", "adminSettings" ->
-                    view.showInfo(ADMIN_LATER);
+            case "adminEquipment" -> navigator.showEquipmentManagement();
+	    case "adminCheckout", "adminMaintenance", "adminSettings" ->
+      	  	  view.showInfo(ADMIN_LATER);
             default -> throw new IllegalArgumentException("Unknown gesture: " + option);
         }
     }

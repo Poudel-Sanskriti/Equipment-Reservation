@@ -44,11 +44,12 @@ public final class Main {
             System.exit(1);
             return;
         }
+
         Session session = new Session(new UserRepository(db));
         ReservationSystem system = new ReservationSystem(db, session);
         SwingUtilities.invokeLater(() -> {
             Theme.install();
-            new AppNavigator(session, system, Clock.systemDefaultZone()).showLogin();
+            new AppNavigator(session, system, Clock.systemDefaultZone(), db).showLogin();
         });
     }
 }
