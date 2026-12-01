@@ -181,7 +181,12 @@ public class ReservationSystem extends AbstractModel {
         return created[0];
     }
 
-    /** Loads live checkout and maintenance states for the catalog. */
+    /**
+     * Loads live checkout and maintenance restrictions for the catalog.
+     * @param items the equipment to check
+     * @return current restrictions keyed by equipment ID
+     * @throws SQLException if the restrictions cannot be read
+     */
     public Map<String, String> getEquipmentRestrictions(List<Equipment> items) throws SQLException {
         Map<String, String> restrictions = new HashMap<>();
         try (var conn = db.getConnection()) {

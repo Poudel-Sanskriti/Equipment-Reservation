@@ -26,11 +26,17 @@ import java.util.Locale;
 
 /** Administrator operations for reservations, circulation, and maintenance. */
 public final class CirculationService {
+    /** Opens connections and runs write transactions. */
     private final Database db;
+    /** Identifies the account and enforces administrator access. */
     private final Session session;
+    /** Supplies the time used for circulation rules. */
     private final Clock clock;
+    /** Loads reservations and their related records. */
     private final ReservationRepository reservations;
+    /** Loads equipment within the current connection. */
     private final EquipmentRepository equipment;
+    /** Reads the pickup window from SQLite. */
     private final SqliteAdminStore settings;
 
     /**
@@ -300,6 +306,13 @@ public final class CirculationService {
         }
     }
 
+    /**
+     * Finds active reservations that maintenance would affect.
+     * @param conn the caller-owned connection
+     * @param id the equipment ID
+     * @return reservations still within the applicable pickup period or awaiting pickup
+     * @throws Exception if the setting or reservations cannot be read
+     */
     private List<Reservation> affectedReservations(Connection conn, String id) throws Exception {
         int minutes = window(conn);
         LocalDateTime now = now();
@@ -308,15 +321,32 @@ public final class CirculationService {
                 .toList();
     }
 
+    /**
+     * Reads the pickup window on the current connection.
+     * @param conn the caller-owned connection
+     * @return the configured minutes, or 30 if unset
+     * @throws SQLException if the setting cannot be read
+     */
     private int window(Connection conn) throws SQLException {
         Integer saved = settings.getPickupWindowMinutes(conn);
         return saved == null ? 30 : saved;
     }
 
+    /**
+     * Reads the current local time at minute precision.
+     * @return the current local date and time
+     */
     private LocalDateTime now() {
         return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
     }
 
+    /**
+     * Calculates the pickup deadline and effective status.
+     * @param r the stored reservation
+     * @param minutes the pickup window in minutes
+     * @param now the time at which to evaluate expiration
+     * @return the reservation with its deadline and effective status
+     */
     private static Pickup pickup(Reservation r, int minutes, LocalDateTime now) {
         LocalDateTime deadline = r.getStart().plusMinutes(minutes);
         if (r.getEnd().isBefore(deadline)) {
@@ -329,10 +359,24 @@ public final class CirculationService {
         return new Pickup(r, deadline, status);
     }
 
+    /**
+     * Tests whether lowercased text contains the query.
+     * @param value the field to search
+     * @param needle the lowercased query
+     * @return true if the query occurs in the field
+     */
     private static boolean matches(String value, String needle) {
         return value.toLowerCase(Locale.ROOT).contains(needle);
     }
 
+    /**
+     * Executes a parameterized update on the current connection.
+     * @param conn the caller-owned connection
+     * @param sql the update statement
+     * @param values parameters in placeholder order
+     * @return the number of affected rows
+     * @throws SQLException if the statement fails
+     */
     private static int execute(Connection conn, String sql, String... values) throws SQLException {
         try (PreparedStatement statement = conn.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) {

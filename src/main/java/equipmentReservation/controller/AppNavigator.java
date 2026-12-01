@@ -39,8 +39,10 @@ public class AppNavigator {
     /** Provides administrator equipment operations. */
     private final EquipmentService equipmentService;
 
+    /** Reads and saves pickup settings. */
     private final SettingsService settings;
 
+    /** Handles checkout, returns, and maintenance. */
     private final CirculationService circulation;
 
     /** Supplies the current time. */
@@ -115,7 +117,10 @@ public class AppNavigator {
         }
     }
 
-    /** Opens the administrator's checkout, return, or maintenance screen. */
+    /**
+     * Opens the selected administrator dialog.
+     * @param maintenance true for maintenance, false for checkout and returns
+     */
     public void showCirculation(boolean maintenance) {
         try {
             session.requireRole(Role.ADMIN);

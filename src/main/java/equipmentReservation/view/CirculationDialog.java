@@ -25,9 +25,18 @@ import javax.swing.table.DefaultTableModel;
 
 /** Administrator screens for checkout, return, overdue items, and maintenance. */
 public final class CirculationDialog extends JDialog {
+    /** Handles administrator queries and updates. */
     private final CirculationService service;
+    /** Shows the latest successful operation. */
     private final JLabel message = new JLabel(" ");
 
+    /**
+     * Creates the requested administrator dialog.
+     * @param owner the catalog window
+     * @param service the circulation service
+     * @param maintenance true to show maintenance instead of circulation tabs
+     * @param equipment the items offered in the maintenance picker
+     */
     public CirculationDialog(JFrame owner, CirculationService service, boolean maintenance,
                              List<Equipment> equipment) {
         super(owner, maintenance ? "Maintenance" : "Checkout & Return", true);
@@ -42,6 +51,10 @@ public final class CirculationDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
+    /**
+     * Builds the checkout, return, and overdue tabs.
+     * @return the tabbed circulation panel
+     */
     private JTabbedPane circulationTabs() {
         Grid pickups = new Grid("Reservation", "Borrower", "Item", "Start", "Pick up by", "Status");
         Grid returns = new Grid("Reservation", "Borrower", "Item", "Checked out", "Scheduled end");
@@ -114,6 +127,11 @@ public final class CirculationDialog extends JDialog {
         return tabs;
     }
 
+    /**
+     * Builds the maintenance list and controls.
+     * @param equipment the items offered in the picker
+     * @return the maintenance panel
+     */
     private JPanel maintenancePanel(List<Equipment> equipment) {
         Grid records = new Grid("Record", "Equipment", "Reason", "Started");
         JComboBox<String> items = new JComboBox<>(equipment.stream()
@@ -167,17 +185,33 @@ public final class CirculationDialog extends JDialog {
         return panel;
     }
 
+    /**
+     * Asks the administrator to confirm an operation.
+     * @param title the confirmation title
+     * @param content the message or panel to show
+     * @return true if the administrator confirms
+     */
     private boolean confirm(String title, Object content) {
         return JOptionPane.showConfirmDialog(this, content, title,
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.OK_OPTION;
     }
 
+    /**
+     * Creates a button that runs the supplied action.
+     * @param label the button text
+     * @param action the operation to run
+     * @return the configured button
+     */
     private JButton button(String label, Action action) {
         JButton button = new JButton(label);
         button.addActionListener(event -> run(action));
         return button;
     }
 
+    /**
+     * Runs an action and displays any operation error.
+     * @param action the operation to run
+     */
     private void run(Action action) {
         try {
             action.run();
@@ -186,19 +220,36 @@ public final class CirculationDialog extends JDialog {
         }
     }
 
+    /**
+     * Formats an equipment option for display.
+     * @param item the equipment to display
+     * @return the ID and name
+     */
     private static String itemLabel(Equipment item) {
         return item.getId() + " " + item.getName();
     }
 
+    /** An administrator UI action that can report an operation failure. */
     @FunctionalInterface
     private interface Action {
+        /**
+         * Performs the UI action.
+         * @throws Exception if the operation fails
+         */
         void run() throws Exception;
     }
 
+    /** A read-only table with single-row selection. */
     private static final class Grid {
+        /** Holds the displayed rows. */
         private final DefaultTableModel model;
+        /** Displays and sorts the rows. */
         private final JTable table;
 
+        /**
+         * Creates the table with the supplied headings.
+         * @param columns the column headings in display order
+         */
         Grid(String... columns) {
             model = new DefaultTableModel(columns, 0) {
                 @Override
@@ -211,14 +262,24 @@ public final class CirculationDialog extends JDialog {
             table.setAutoCreateRowSorter(true);
         }
 
+        /**
+         * Appends a row to the table.
+         * @param values the cells in column order
+         */
         void add(Object... values) {
             model.addRow(values);
         }
 
+        /** Removes all displayed rows. */
         void clear() {
             model.setRowCount(0);
         }
 
+        /**
+         * Reads the ID from the selected row.
+         * @return the value in the first column of the selected row
+         * @throws IllegalArgumentException if no row is selected
+         */
         String selectedId() {
             int row = table.getSelectedRow();
             if (row < 0) {
@@ -227,6 +288,11 @@ public final class CirculationDialog extends JDialog {
             return model.getValueAt(table.convertRowIndexToModel(row), 0).toString();
         }
 
+        /**
+         * Places action controls above the scrollable table.
+         * @param actions the controls to display
+         * @return the assembled panel
+         */
         JPanel panel(JPanel actions) {
             JPanel panel = new JPanel(new BorderLayout());
             panel.add(actions, BorderLayout.NORTH);

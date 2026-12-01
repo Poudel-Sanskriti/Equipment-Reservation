@@ -293,7 +293,12 @@ public class CatalogView extends JFrameView {
         showResults(items, total, Map.of());
     }
 
-    /** Populates the catalog with current checkout and maintenance restrictions. */
+    /**
+     * Shows the catalog results and any current restrictions.
+     * @param items the matching equipment
+     * @param total the total catalog size
+     * @param restrictions current restrictions keyed by equipment ID
+     */
     public void showResults(List<Equipment> items, int total, Map<String, String> restrictions) {
         this.restrictions = restrictions;
         DefaultTableModel m = (DefaultTableModel) table.getModel();

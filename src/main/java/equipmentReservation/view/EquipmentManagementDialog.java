@@ -22,8 +22,11 @@ import javax.swing.ListSelectionModel;
 /** Lets an administrator add, edit, and return equipment to service. */
 public final class EquipmentManagementDialog extends JDialog {
 
+    /** Handles equipment reads and updates. */
     private final EquipmentService service;
+    /** Holds the rows displayed in the list. */
     private final DefaultListModel<ItemRow> rows = new DefaultListModel<>();
+    /** Displays the selectable equipment rows. */
     private final JList<ItemRow> items = new JList<>(rows);
 
     /**
@@ -168,7 +171,10 @@ public final class EquipmentManagementDialog extends JDialog {
                 "Equipment Management", JOptionPane.ERROR_MESSAGE);
     }
 
-    /** Displays the equipment details in a list row. */
+    /**
+     * Formats one item for the equipment list.
+     * @param item the equipment shown in the row
+     */
     private record ItemRow(Equipment item) {
         /** @return the item label shown in the list */
         @Override

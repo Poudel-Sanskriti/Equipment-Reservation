@@ -83,7 +83,12 @@ public class ReservationRepository {
         }
     }
 
-    /** Reads all reservations, with borrower and equipment details. */
+    /**
+     * Reads all reservations with borrower and equipment details.
+     * @param conn the caller-owned connection
+     * @return reservations ordered by start time then ID
+     * @throws SQLException if the query fails or a stored row is invalid
+     */
     public List<Reservation> findAll(Connection conn) throws SQLException {
         List<Reservation> result = new ArrayList<>();
         try (var statement = conn.prepareStatement(SELECT + "ORDER BY r.start_time, r.id");
