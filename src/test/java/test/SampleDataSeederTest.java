@@ -56,10 +56,10 @@ class SampleDataSeederTest {
     }
 
     @Test
-    void emptyDatabaseGetsThreeUsersAndTenItems() throws Exception {
+    void emptyDatabaseGetsThreeUsersAndTwentyFourItems() throws Exception {
         new SampleDataSeeder(db).seedIfEmpty();
         assertEquals(3, userCount());
-        assertEquals(10, equipment.findAll().size());
+        assertEquals(24, equipment.findAll().size());
     }
 
     @Test
@@ -87,7 +87,7 @@ class SampleDataSeederTest {
         seeder.seedIfEmpty();
         seeder.seedIfEmpty();
         assertEquals(3, userCount());
-        assertEquals(10, equipment.findAll().size());
+        assertEquals(24, equipment.findAll().size());
     }
 
     @Test
@@ -100,12 +100,14 @@ class SampleDataSeederTest {
     }
 
     @Test
-    void itemsCoverFourCategoriesWithOneNonOperational() throws Exception {
+    void itemsCoverSixCategoriesWithTwoNonOperational() throws Exception {
         new SampleDataSeeder(db).seedIfEmpty();
         List<Equipment> items = equipment.findAll();
         Set<String> categories = items.stream().map(Equipment::getCategory).collect(Collectors.toSet());
-        assertEquals(Set.of("Laptop", "Camera", "Projector", "Calculator"), categories);
-        assertEquals(1, items.stream()
-                .filter(e -> e.getOperationalStatus() == OperationalStatus.NON_OPERATIONAL).count());
+        assertEquals(Set.of("Laptop", "Camera", "Projector", "Calculator", "Tablet", "Audio"), categories);
+        assertEquals(List.of("EQ-005", "EQ-014"), items.stream()
+                .filter(e -> e.getOperationalStatus() == OperationalStatus.NON_OPERATIONAL)
+                .map(Equipment::getId).toList());
+        assertTrue(items.stream().noneMatch(e -> e.getDescription().isBlank()));
     }
 }

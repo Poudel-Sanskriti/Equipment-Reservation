@@ -158,9 +158,9 @@ public class Reservation extends AbstractModel {
      * @param otherStart start of the other period
      * @param otherEnd   end of the other period
      * @return {@code true} if the periods overlap
-     * @throws UnsupportedOperationException always, until task 2.11 implements it
+     * @throws NullPointerException if either argument is {@code null}
      */
     public boolean overlaps(LocalDateTime otherStart, LocalDateTime otherEnd) {
-        throw new UnsupportedOperationException("FR-11: implemented in task 2.11");
+        return start.isBefore(otherEnd) && otherStart.isBefore(end);
     }
 }

@@ -1,5 +1,6 @@
 package equipmentReservation.view;
 
+import equipmentReservation.controller.AbstractController;
 import equipmentReservation.controller.Controller;
 import equipmentReservation.model.AbstractModel;
 import equipmentReservation.model.Model;
@@ -74,6 +75,30 @@ public abstract class JFrameView extends JFrame implements View, ModelListener {
         this.model = model;
         if (model instanceof AbstractModel m) {
             m.addModelListener(this);
+        }
+    }
+
+    /**
+     * Closes the window and stops listening to the model, so a closed screen
+     * is not refreshed and can be garbage-collected.
+     */
+    @Override
+    public void dispose() {
+        if (model instanceof AbstractModel m) {
+            m.removeModelListener(this);
+        }
+        super.dispose();
+    }
+
+    /**
+     * Sends a user gesture, such as "search" or "signOut", to this view's
+     * controller.
+     *
+     * @param option the name of the gesture
+     */
+    protected void send(String option) {
+        if (controller instanceof AbstractController c) {
+            c.operation(option);
         }
     }
 }
