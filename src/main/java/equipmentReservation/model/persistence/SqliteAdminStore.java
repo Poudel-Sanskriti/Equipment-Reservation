@@ -22,10 +22,20 @@ import java.util.Objects;
 
 /** Backs the administrator equipment and pickup settings services with SQLite. */
 public final class SqliteAdminStore implements EquipmentAdminStore, SettingsStore {
+    /**
+     * The database used to start transactions and open connections.
+     */
     private final Database database;
+    /**
+     * Reads and saves equipment within the active connection.
+     */
     private final EquipmentRepository equipment;
 
-    /** @param database initialized application database */
+    /**
+     * Creates the SQLite store.
+     * @param database the application database
+     * @throws NullPointerException if the database is null
+     */
     public SqliteAdminStore(Database database) {
         this.database = Objects.requireNonNull(database, "database");
         equipment = new EquipmentRepository(database);
@@ -127,7 +137,12 @@ public final class SqliteAdminStore implements EquipmentAdminStore, SettingsStor
         }
     }
 
-    /** Reads the pickup window within the caller's transaction. */
+    /**
+     * Reads the pickup window using an open connection (FR-15).
+     * @param connection the caller-owned database connection
+     * @return the configured duration in minutes, or null if unset
+     * @throws SQLException if the setting cannot be read
+     */
     public Integer getPickupWindowMinutes(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                      "SELECT value FROM settings WHERE key = 'pickup_window_minutes'");

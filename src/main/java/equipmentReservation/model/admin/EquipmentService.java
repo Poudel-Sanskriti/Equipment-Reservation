@@ -16,16 +16,37 @@ import java.util.function.Supplier;
 
 /** Equipment management methods for signed-in users and administrators. */
 public class EquipmentService extends AbstractModel {
+    /**
+     * Stores equipment and restoration history.
+     */
     private final EquipmentAdminStore store;
+    /**
+     * Supplies the current account, or null when signed out.
+     */
     private final Supplier<User> currentUser;
+    /**
+     * Supplies the restoration timestamp.
+     */
     private final Clock clock;
 
+    /**
+     * Creates the equipment service.
+     * @param store the equipment store
+     * @param currentUser the current-account supplier
+     * @param clock the source of the current time
+     * @throws NullPointerException if any dependency is null
+     */
     public EquipmentService(EquipmentAdminStore store, Supplier<User> currentUser, Clock clock) {
         this.store = Objects.requireNonNull(store);
         this.currentUser = Objects.requireNonNull(currentUser);
         this.clock = Objects.requireNonNull(clock);
     }
 
+    /**
+     * Checks that a user is signed in.
+     * @return the current account
+     * @throws AuthorizationException if signed out
+     */
     private User requireSignIn() throws AuthorizationException {
         User user = currentUser.get();
         if (user == null) {
@@ -34,6 +55,11 @@ public class EquipmentService extends AbstractModel {
         return user;
     }
 
+    /**
+     * Checks administrator access (FR-20).
+     * @return the current administrator
+     * @throws AuthorizationException if the current account is absent or lacks administrator access
+     */
     private User requireAdmin() throws AuthorizationException {
         User user = requireSignIn();
         if (!user.isAdmin()) {
@@ -42,6 +68,12 @@ public class EquipmentService extends AbstractModel {
         return user;
     }
 
+    /**
+     * Validates and trims an equipment ID.
+     * @param id the supplied equipment ID
+     * @return the trimmed ID
+     * @throws ValidationException if the ID is missing or blank
+     */
     private String requireId(String id) throws ValidationException {
         if (id == null || id.isBlank()) {
             throw new ValidationException("Equipment ID is required.");
@@ -49,6 +81,12 @@ public class EquipmentService extends AbstractModel {
         return id.trim();
     }
 
+    /**
+     * Validates item details before writing them.
+     * @param equipment the submitted item
+     * @return a validated copy
+     * @throws ValidationException if the item or required details are invalid
+     */
     private Equipment checkedEquipment(Equipment equipment) throws ValidationException {
         if (equipment == null) {
             throw new ValidationException("Equipment is required.");
@@ -57,21 +95,34 @@ public class EquipmentService extends AbstractModel {
                 equipment.getDescription(), equipment.getCondition(), equipment.getOperationalStatus());
     }
 
-    /** FR-20, FR-21: Administrators can add valid equipment with unique IDs. */
+    /**
+     * Adds equipment as an administrator (FR-20, FR-21).
+     * @param equipment the new item
+     * @throws Exception if access is denied, details are invalid, the ID is duplicated, or the write fails
+     */
     public void addEquipment(Equipment equipment) throws Exception {
         requireAdmin();
         store.insert(checkedEquipment(equipment));
         equipmentChanged();
     }
 
-    /** FR-22: Equipment can be edited without changing its ID or reservation history. */
+    /**
+     * Updates equipment as an administrator and preserves its history (FR-20, FR-22).
+     * @param equipment updated details with the existing ID
+     * @throws Exception if access is denied, details or state are invalid, or the write fails
+     */
     public void updateEquipment(Equipment equipment) throws Exception {
         requireAdmin();
         store.update(checkedEquipment(equipment));
         equipmentChanged();
     }
 
-    /** FR-03: Signed-in users can look up equipment by ID. */
+    /**
+     * Finds equipment by ID for a signed-in user (FR-03).
+     * @param id the equipment ID
+     * @return the matching item
+     * @throws Exception if access is denied, the ID is invalid or absent, or the read fails
+     */
     public Equipment getEquipment(String id) throws Exception {
         requireSignIn();
         Equipment equipment = store.find(requireId(id));
@@ -81,13 +132,21 @@ public class EquipmentService extends AbstractModel {
         return equipment;
     }
 
-    /** FR-03: Signed-in users can view the equipment catalog. */
+    /**
+     * Lists equipment for a signed-in user (FR-03).
+     * @return the equipment available in the catalog
+     * @throws Exception if access is denied or the read fails
+     */
     public List<Equipment> listEquipment() throws Exception {
         requireSignIn();
         return List.copyOf(store.findAll());
     }
 
-    /** FR-03: Returns the available category names in alphabetical order. */
+    /**
+     * Lists catalog categories for a signed-in user (FR-03).
+     * @return distinct categories sorted by name
+     * @throws Exception if access is denied or the read fails
+     */
     public List<String> listCategories() throws Exception {
         requireSignIn();
         return store.findAll().stream()
@@ -97,7 +156,13 @@ public class EquipmentService extends AbstractModel {
                 .toList();
     }
 
-    /** FR-23: Return a non-operational item to service and record the administrator. */
+    /**
+     * Restores equipment and records the administrator and time (FR-23).
+     * @param id the equipment ID
+     * @param condition the confirmed Good or Fair condition
+     * @return the restored item
+     * @throws Exception if access is denied, the request is invalid, or the restoration fails
+     */
     public Equipment returnToService(String id, Condition condition) throws Exception {
         User admin = requireAdmin();
         String equipmentId = requireId(id);
@@ -110,6 +175,9 @@ public class EquipmentService extends AbstractModel {
         return updated;
     }
 
+    /**
+     * Notifies listeners after an equipment change is saved.
+     */
     private void equipmentChanged() {
         notifyChanged(new ModelEvent(this, ActionEvent.ACTION_PERFORMED, "EQUIPMENT"));
     }
