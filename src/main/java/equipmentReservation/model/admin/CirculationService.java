@@ -33,6 +33,12 @@ public final class CirculationService {
     private final EquipmentRepository equipment;
     private final SqliteAdminStore settings;
 
+    /**
+     * Creates the administrator circulation service.
+     * @param db the application database
+     * @param session the session used to verify administrator access
+     * @param clock the source of the current time
+     */
     public CirculationService(Database db, Session session, Clock clock) {
         this.db = db;
         this.session = session;
@@ -42,12 +48,38 @@ public final class CirculationService {
         settings = new SqliteAdminStore(db);
     }
 
+    /**
+     * A reservation with its pickup deadline and effective status.
+     * @param reservation the stored reservation
+     * @param deadline the earlier of the reservation end and the end of the pickup window
+     * @param status the status shown to the administrator at the time of the search
+     */
     public record Pickup(Reservation reservation, LocalDateTime deadline, ReservationStatus status) {}
 
+    /**
+     * An item that has been checked out and has yet to be returned.
+     * @param reservation the associated reservation
+     * @param checkoutTime the recorded checkout time
+     * @param overdue the elapsed time after the scheduled end, or zero if still on time
+     */
     public record OpenCheckout(Reservation reservation, LocalDateTime checkoutTime, Duration overdue) {}
 
+    /**
+     * An open maintenance record.
+     * @param id the record ID
+     * @param equipmentId the affected equipment ID
+     * @param reason the reason entered by the administrator
+     * @param startedAt the formatted start time
+     */
     public record Maintenance(long id, String equipmentId, String reason, String startedAt) {}
 
+    /**
+     * Finds reservations matching a borrower, item, or reservation ID.
+     * @param query the search text, or an empty string to match all reservations
+     * @param status the effective status to match, or null for all statuses
+     * @return matching reservations and their pickup deadlines
+     * @throws Exception if administrator access is denied or reservations cannot be read
+     */
     public List<Pickup> search(String query, ReservationStatus status) throws Exception {
         session.requireRole(Role.ADMIN);
         String needle = query.strip().toLowerCase(Locale.ROOT);
@@ -63,6 +95,12 @@ public final class CirculationService {
         }
     }
 
+    /**
+     * Checks out an available item against an active reservation within its pickup window.
+     * @param id the reservation ID
+     * @return the recorded checkout time
+     * @throws Exception if access is denied, the reservation is ineligible, the item is unavailable, or the database operation fails
+     */
     public LocalDateTime checkOut(String id) throws Exception {
         session.requireRole(Role.ADMIN);
         String admin = session.getCurrentUser().getUsername();
@@ -100,6 +138,13 @@ public final class CirculationService {
         return checkedOutAt[0];
     }
 
+    /**
+     * Records a return and completes the associated reservation. A damaged return marks the item non-operational.
+     * @param id the reservation ID
+     * @param condition the condition observed at return
+     * @return the recorded return time
+     * @throws Exception if access is denied, no open checkout exists, the condition is missing, or the database operation fails
+     */
     public LocalDateTime returnItem(String id, Condition condition) throws Exception {
         session.requireRole(Role.ADMIN);
         if (condition == null) {
@@ -125,6 +170,11 @@ public final class CirculationService {
         return now;
     }
 
+    /**
+     * Lists outstanding checkouts and calculates how long each overdue item has been out past its scheduled end.
+     * @return open checkouts ordered by scheduled end time
+     * @throws Exception if administrator access is denied or checkout records cannot be read
+     */
     public List<OpenCheckout> openCheckouts() throws Exception {
         session.requireRole(Role.ADMIN);
         LocalDateTime now = now();
@@ -146,6 +196,12 @@ public final class CirculationService {
         return result;
     }
 
+    /**
+     * Finds active reservations to show before opening maintenance for an item.
+     * @param itemId the equipment ID
+     * @return the active reservations affected by maintenance
+     * @throws Exception if administrator access is denied or reservation records cannot be read
+     */
     public List<Reservation> affectedReservations(String itemId) throws Exception {
         session.requireRole(Role.ADMIN);
         try (Connection conn = db.getConnection()) {
@@ -153,6 +209,13 @@ public final class CirculationService {
         }
     }
 
+    /**
+     * Opens maintenance after the administrator confirms the affected reservations.
+     * @param itemId the equipment ID
+     * @param reason the reason for opening maintenance
+     * @param confirmedIds the reservation IDs acknowledged by the administrator
+     * @throws Exception if access is denied, the reason is blank, the item is unavailable for maintenance, the confirmed list is stale, or the database operation fails
+     */
     public void openMaintenance(String itemId, String reason, List<String> confirmedIds) throws Exception {
         session.requireRole(Role.ADMIN);
         if (reason == null || reason.isBlank()) {
@@ -175,6 +238,11 @@ public final class CirculationService {
         });
     }
 
+    /**
+     * Records the end time for an open maintenance record.
+     * @param id the maintenance record ID
+     * @throws Exception if administrator access is denied, the record is missing or closed, or the database operation fails
+     */
     public void closeMaintenance(long id) throws Exception {
         session.requireRole(Role.ADMIN);
         db.inTransaction(conn -> {
@@ -187,6 +255,11 @@ public final class CirculationService {
         });
     }
 
+    /**
+     * Lists maintenance records that are currently open.
+     * @return open records ordered by start time
+     * @throws Exception if administrator access is denied or maintenance records cannot be read
+     */
     public List<Maintenance> openMaintenance() throws Exception {
         session.requireRole(Role.ADMIN);
         List<Maintenance> result = new ArrayList<>();
@@ -203,7 +276,13 @@ public final class CirculationService {
         return result;
     }
 
-    /** Returns a live restriction, using the caller's connection for atomic reservation checks. */
+    /**
+     * Checks whether equipment is under maintenance or checked out using the caller's database connection.
+     * @param conn the open database connection
+     * @param id the equipment ID
+     * @return the current restriction, or null if neither restriction applies
+     * @throws SQLException if the equipment state cannot be read
+     */
     public static String equipmentRestriction(Connection conn, String id) throws SQLException {
         try (var statement = conn.prepareStatement("""
                 SELECT CASE
