@@ -1,5 +1,6 @@
 package equipmentReservation.model;
 
+import equipmentReservation.model.admin.CirculationService;
 import equipmentReservation.model.persistence.Database;
 import equipmentReservation.model.persistence.EquipmentRepository;
 import equipmentReservation.model.persistence.ReservationRepository;
@@ -10,7 +11,9 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.TreeSet;
@@ -145,38 +148,63 @@ public class ReservationSystem extends AbstractModel {
         if (!end.isAfter(start)) {
             throw new ValidationException("End time must be later than the start time.");
         }
-        Equipment item = equipment.findById(equipmentId);
-        String unavailable = unavailableReason(item);
-        if (unavailable != null) {
-            throw new ValidationException(unavailable);
-        }
         User borrower = session.getCurrentUser();
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
         Reservation[] created = new Reservation[1];
-        db.<ReservationConflictException>inTransaction(conn -> {
-            for (Reservation other : reservations.findActiveByEquipment(conn, item.getId())) {
-                if (other.overlaps(start, end)) {
-                    throw new ReservationConflictException(item.getId() + " is already reserved from "
-                            + DateTimes.format(other.getStart()) + " to " + DateTimes.format(other.getEnd())
-                            + ". Choose a time that does not overlap.");
+        try {
+            db.inTransaction(conn -> {
+                Equipment item = equipment.findById(conn, equipmentId);
+                String unavailable = unavailableReason(item);
+                if (unavailable != null) {
+                    throw new ValidationException(unavailable);
                 }
-            }
-            try {
+                String restriction = CirculationService.equipmentRestriction(conn, item.getId());
+                if (restriction != null) {
+                    throw new ValidationException(item.getId() + " is " + restriction + " and cannot be reserved.");
+                }
+                for (Reservation other : reservations.findActiveByEquipment(conn, item.getId())) {
+                    if (other.overlaps(start, end)) {
+                        throw new ReservationConflictException(item.getId() + " is already reserved from "
+                                + DateTimes.format(other.getStart()) + " to " + DateTimes.format(other.getEnd())
+                                + ". Choose a time that does not overlap.");
+                    }
+                }
                 created[0] = new Reservation(reservations.nextId(conn), borrower, item, start, end, now);
-            } catch (ValidationException e) {
-                throw new IllegalStateException(e);
-            }
-            reservations.save(conn, created[0]);
-        });
+                reservations.save(conn, created[0]);
+            });
+        } catch (NotFoundException | ValidationException | ReservationConflictException | SQLException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
         notifyChanged(new ModelEvent(this, ActionEvent.ACTION_PERFORMED, RESERVATION_ADDED));
         return created[0];
     }
 
     /**
+     * Loads live checkout and maintenance restrictions for the catalog.
+     * @param items the equipment to check
+     * @return current restrictions keyed by equipment ID
+     * @throws SQLException if the restrictions cannot be read
+     */
+    public Map<String, String> getEquipmentRestrictions(List<Equipment> items) throws SQLException {
+        Map<String, String> restrictions = new HashMap<>();
+        try (var conn = db.getConnection()) {
+            for (Equipment item : items) {
+                String state = CirculationService.equipmentRestriction(conn, item.getId());
+                if (state != null) {
+                    restrictions.put(item.getId(), state);
+                }
+            }
+        }
+        return restrictions;
+    }
+
+    /**
      * Tells why an item cannot be reserved, or {@code null} if it can (FR-09).
      * This is the one place the wording lives, so the screen and the model
-     * give the same reason. Maintenance and checked-out items are added by the
-     * administrator work.
+     * give the same reason. Checkout and maintenance are checked separately
+     * against current records.
      *
      * @param item the item
      * @return the reason, or {@code null} if the item can be reserved

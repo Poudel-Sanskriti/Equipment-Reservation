@@ -3,7 +3,7 @@
 [*] --> Active : createReservation [valid period, item operational,\nnot under maintenance, not checked out,\nno overlap, < 3 active, <= 7 days]
 Active --> Cancelled : cancelReservation [requested by owner]
 Active --> Expired : expireOverdue [now >= min(end, start + pickupWindow)]
-Active --> CheckedOut : checkOut [admin, start <= now < pickupDeadline,\nitem operational, no open maintenance]
+Active --> CheckedOut : checkOut [admin, start <= now < pickupDeadline,\nitem operational, no open maintenance, no open checkout]
 CheckedOut --> Completed : returnItem(condition) [admin]
 CheckedOut : overdue when now > end (listed, never auto-closed)
 Cancelled --> [*]
