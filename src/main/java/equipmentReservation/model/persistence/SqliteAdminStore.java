@@ -122,8 +122,14 @@ public final class SqliteAdminStore implements EquipmentAdminStore, SettingsStor
     /** {@inheritDoc} */
     @Override
     public Integer getPickupWindowMinutes() throws SQLException {
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
+        try (Connection connection = database.getConnection()) {
+            return getPickupWindowMinutes(connection);
+        }
+    }
+
+    /** Reads the pickup window within the caller's transaction. */
+    public Integer getPickupWindowMinutes(Connection connection) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
                      "SELECT value FROM settings WHERE key = 'pickup_window_minutes'");
              ResultSet rows = statement.executeQuery()) {
             return rows.next() ? Integer.valueOf(rows.getString(1)) : null;

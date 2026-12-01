@@ -14,9 +14,6 @@ import java.sql.SQLException;
  */
 public class CatalogController extends AbstractController {
 
-    /** Message for administrator screens that are not built yet. */
-    static final String ADMIN_LATER = "This screen is coming with the administrator work (Track B).";
-
     /** Opens other screens. */
     private final AppNavigator navigator;
 
@@ -66,8 +63,10 @@ public class CatalogController extends AbstractController {
             case "myReservations" -> navigator.showMyReservations();
             case "signOut" -> navigator.signOut();
             case "adminEquipment" -> navigator.showEquipmentManagement();
-	    case "adminCheckout", "adminMaintenance", "adminSettings" ->
-      	  	  view.showInfo(ADMIN_LATER);
+
+            case "adminCheckout" -> navigator.showCirculation(false);
+            case "adminMaintenance" -> navigator.showCirculation(true);
+            case "adminSettings" -> navigator.showSettings();
             default -> throw new IllegalArgumentException("Unknown gesture: " + option);
         }
     }
@@ -78,7 +77,8 @@ public class CatalogController extends AbstractController {
         view.clearMessage();
         try {
             int total = system.searchCatalog("", null).size();
-            view.showResults(system.searchCatalog(view.getNameQuery(), view.getSelectedCategory()), total);
+            var items = system.searchCatalog(view.getNameQuery(), view.getSelectedCategory());
+            view.showResults(items, total, system.getEquipmentRestrictions(items));
         } catch (AuthorizationException e) {
             view.showError(e.getMessage());
         } catch (SQLException e) {

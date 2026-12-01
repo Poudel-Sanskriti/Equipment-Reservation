@@ -6,11 +6,14 @@ import equipmentReservation.model.Reservation;
 import equipmentReservation.model.ReservationSystem;
 import equipmentReservation.model.Role;
 import equipmentReservation.model.Session;
+import equipmentReservation.model.admin.CirculationService;
 import equipmentReservation.model.admin.EquipmentService;
+import equipmentReservation.model.admin.SettingsService;
 import equipmentReservation.model.persistence.Database;
 import equipmentReservation.model.persistence.SqliteAdminStore;
 import equipmentReservation.util.DateTimes;
 import equipmentReservation.view.CatalogView;
+import equipmentReservation.view.CirculationDialog;
 import equipmentReservation.view.EquipmentManagementDialog;
 import equipmentReservation.view.LoginView;
 import equipmentReservation.view.MyReservationsView;
@@ -36,6 +39,10 @@ public class AppNavigator {
     /** Provides administrator equipment operations. */
     private final EquipmentService equipmentService;
 
+    private final SettingsService settings;
+
+    private final CirculationService circulation;
+
     /** Supplies the current time. */
     private final Clock clock;
 
@@ -54,8 +61,10 @@ public class AppNavigator {
         this.session = Objects.requireNonNull(session, "session");
         this.system = Objects.requireNonNull(system, "system");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.equipmentService = new EquipmentService(
-                new SqliteAdminStore(database), session::getCurrentUser, clock);
+        SqliteAdminStore store = new SqliteAdminStore(database);
+        this.equipmentService = new EquipmentService(store, session::getCurrentUser, clock);
+        this.settings = new SettingsService(store, session::getCurrentUser);
+        this.circulation = new CirculationService(database, session, clock);
     }
 
     /**
@@ -103,6 +112,46 @@ public class AppNavigator {
         if (current instanceof CatalogView catalog
                 && catalog.getController() instanceof CatalogController controller) {
             controller.load();
+        }
+    }
+
+    /** Opens the administrator's checkout, return, or maintenance screen. */
+    public void showCirculation(boolean maintenance) {
+        try {
+            session.requireRole(Role.ADMIN);
+            new CirculationDialog(current, circulation, maintenance,
+                    maintenance ? equipmentService.listEquipment() : java.util.List.of()).setVisible(true);
+            if (current instanceof CatalogView catalog
+                    && catalog.getController() instanceof CatalogController controller) {
+                controller.load();
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(current, e.getMessage(), "Equipment", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Edits the saved pickup window (FR-15). */
+    public void showSettings() {
+        try {
+            session.requireRole(Role.ADMIN);
+            String value = Integer.toString(settings.getPickupWindowMinutes());
+            while ((value = JOptionPane.showInputDialog(current, "Pickup window (minutes)", value)) != null) {
+                try {
+                    settings.setPickupWindowMinutes(Integer.parseInt(value.strip()));
+                    if (current instanceof CatalogView catalog) {
+                        catalog.showInfo("Pickup window saved.");
+                    }
+                    return;
+                } catch (NumberFormatException e) {
+                    JOptionPane.showMessageDialog(current, "Enter a whole number of minutes.",
+                            "Pickup Settings", JOptionPane.ERROR_MESSAGE);
+                } catch (equipmentReservation.model.ValidationException e) {
+                    JOptionPane.showMessageDialog(current, e.getMessage(),
+                            "Pickup Settings", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(current, e.getMessage(), "Pickup Settings", JOptionPane.ERROR_MESSAGE);
         }
     }
 

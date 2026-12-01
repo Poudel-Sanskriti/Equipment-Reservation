@@ -1,0 +1,46 @@
+@startuml
+title Administrator workflows
+class CatalogController
+class AppNavigator
+class Session
+class EquipmentManagementDialog
+class CirculationDialog
+class EquipmentService
+class SettingsService
+class CirculationService {
+  +search(query, status)
+  +checkOut(reservationId)
+  +returnItem(reservationId, condition)
+  +openCheckouts()
+  +affectedReservations(equipmentId)
+  +openMaintenance(equipmentId, reason, confirmedIds)
+  +closeMaintenance(recordId)
+}
+interface EquipmentAdminStore
+interface SettingsStore
+class SqliteAdminStore
+class ReservationSystem
+class ReservationRepository
+class EquipmentRepository
+class Database
+
+CatalogController --> AppNavigator
+AppNavigator --> Session
+AppNavigator --> EquipmentManagementDialog
+AppNavigator --> CirculationDialog
+AppNavigator --> SettingsService
+EquipmentManagementDialog --> EquipmentService
+CirculationDialog --> CirculationService
+EquipmentService --> EquipmentAdminStore
+SettingsService --> SettingsStore
+SqliteAdminStore ..|> EquipmentAdminStore
+SqliteAdminStore ..|> SettingsStore
+SqliteAdminStore --> EquipmentRepository
+SqliteAdminStore --> Database
+CirculationService --> Session
+CirculationService --> ReservationRepository
+CirculationService --> EquipmentRepository
+CirculationService --> SqliteAdminStore
+CirculationService --> Database
+ReservationSystem ..> CirculationService : equipment restriction
+@enduml

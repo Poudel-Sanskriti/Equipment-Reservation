@@ -14,6 +14,7 @@ import java.awt.event.MouseEvent;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -78,6 +79,9 @@ public class CatalogView extends JFrameView {
 
     /** "Showing N of T items". */
     private final JLabel count = new JLabel(" ");
+
+    /** Live restrictions from checkout and maintenance. */
+    private Map<String, String> restrictions = Map.of();
 
     /** Details panel: the selected item's name. */
     private final JLabel detailName = new JLabel();
@@ -286,6 +290,12 @@ public class CatalogView extends JFrameView {
      * @param total how many items the whole catalog has
      */
     public void showResults(List<Equipment> items, int total) {
+        showResults(items, total, Map.of());
+    }
+
+    /** Populates the catalog with current checkout and maintenance restrictions. */
+    public void showResults(List<Equipment> items, int total, Map<String, String> restrictions) {
+        this.restrictions = restrictions;
         DefaultTableModel m = (DefaultTableModel) table.getModel();
         table.clearSelection();
         table.setRowSorter(null);
@@ -295,7 +305,8 @@ public class CatalogView extends JFrameView {
         for (Equipment e : items) {
             shown.put(e.getId(), e);
             m.addRow(new Object[] {e.getId(), e.getName(), e.getCategory(), Ui.pretty(e.getCondition()),
-                Ui.pretty(e.getOperationalStatus()), NOT_YET});
+                Ui.pretty(e.getOperationalStatus()), restrictions.containsKey(e.getId())
+                        ? "Unavailable – " + restrictions.get(e.getId()) : NOT_YET});
         }
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(m);
         for (int col = 0; col < m.getColumnCount(); col++) {
@@ -337,6 +348,9 @@ public class CatalogView extends JFrameView {
     private void showDetails() {
         Equipment e = shown.get(String.valueOf(getSelectedEquipmentId()));
         String reason = e == null ? null : ReservationSystem.unavailableReason(e);
+        if (e != null && restrictions.containsKey(e.getId())) {
+            reason = e.getId() + " is " + restrictions.get(e.getId()) + " and cannot be reserved.";
+        }
         if (reserveButton != null) {
             reserveButton.setEnabled(reason == null);
             reserveButton.setToolTipText(reason);
