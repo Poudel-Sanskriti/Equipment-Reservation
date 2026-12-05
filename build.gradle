@@ -54,3 +54,15 @@ tasks.register('fatJar', Jar) {
     dependsOn configurations.runtimeClasspath
     from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
 }
+
+// Acceptance tests through the real windows (SRS section 7, NFR-09).
+// macOS: ./gradlew acceptance    Windows: gradlew.bat acceptance
+// Reports and screenshots go to docs/acceptance/<platform>/.
+tasks.register('acceptance', JavaExec) {
+    group = 'verification'
+    description = 'Runs the GUI acceptance tests and saves reports and screenshots in docs/acceptance/<platform>.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'acceptance.AcceptanceRun'
+    workingDir = projectDir
+    args = [project.findProperty('out') ?: 'docs/acceptance', project.findProperty('only') ?: '']
+}
