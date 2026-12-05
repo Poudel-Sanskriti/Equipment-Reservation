@@ -1223,6 +1223,45 @@ public final class AcceptanceRun {
         app.close();
     }
 
+    static void at12() throws Exception {
+        current = new Case("AT-12", "Performance", "NFR-03");
+        System.out.println("AT-12 Performance");
+        current.preconditions.add("A new database with the demo data plus generated data: " + Performance.ITEMS
+                + " items and " + Performance.RESERVATIONS + " reservations (five per item, never overlapping: three "
+                + "active in the coming days and two finished in the past), held by " + (Performance.RESERVATIONS / 5)
+                + " borrower accounts with at most 3 active reservations each.");
+        current.preconditions.add("No windows are used; the test calls the same model operations the windows call, "
+                + "and times each run with System.nanoTime.");
+        current.preconditions.add("Computer: " + Performance.environment() + ".");
+        Performance.Result r = Performance.run(dbDir.resolve("AT-12.db"));
+        String[] row1 = {"1", "Create the data set in one transaction.",
+            Performance.ITEMS + " items and " + Performance.RESERVATIONS + " reservations",
+            r.items() + " items and " + r.reservations() + " reservations, created in " + Math.round(r.setupMillis()) + " ms",
+            r.items() >= Performance.ITEMS && r.reservations() >= Performance.RESERVATIONS ? "PASS" : "FAIL", "—"};
+        current.rows.add(row1);
+        int n = 2;
+        for (Performance.Timings t : new Performance.Timings[] {r.search(), r.reserve()}) {
+            current.rows.add(new String[] {String.valueOf(n++), "Run \"" + t.name() + "\" " + Performance.RUNS
+                    + " times in a row (details below).", "Each run finishes within 3 seconds.",
+                String.format("min %.0f ms, average %.0f ms, max %.0f ms", t.min(), t.avg(), t.max()),
+                t.passed() ? "PASS" : "FAIL", "—"});
+        }
+        current.passed = r.passed() && "PASS".equals(row1[4]);
+        for (String[] row : current.rows) {
+            System.out.printf("  AT-12 step %s: %s%n", row[0], "PASS".equals(row[4]) ? "PASS" : "FAIL  " + row[3]);
+        }
+        writeCase();
+        StringBuilder md = new StringBuilder("\n## Timings");
+        for (Performance.Timings t : new Performance.Timings[] {r.search(), r.reserve()}) {
+            md.append("\n\n### ").append(t.name()).append("\n\n| Run | Time (ms) | What it did |\n|---|---|---|\n");
+            for (int i = 0; i < t.millis().length; i++) {
+                md.append(String.format("| %d | %.1f | %s |%n", i + 1, t.millis()[i], t.notes()[i].replace("|", "\\|")));
+            }
+        }
+        Path report = outDir.resolve("AT-12-performance.md");
+        Files.writeString(report, Files.readString(report) + md);
+    }
+
     /** Closes every window. */
     static void closeAll() throws Exception {
         on(() -> {
@@ -1253,7 +1292,7 @@ public final class AcceptanceRun {
 
         Act[] cases = {AcceptanceRun::at01, AcceptanceRun::at02, AcceptanceRun::at03, AcceptanceRun::at04,
             AcceptanceRun::at05, AcceptanceRun::at06, AcceptanceRun::at07, AcceptanceRun::at08, AcceptanceRun::at09,
-            AcceptanceRun::at10, AcceptanceRun::at11};
+            AcceptanceRun::at10, AcceptanceRun::at11, AcceptanceRun::at12};
         String only = args.length > 1 ? args[1] : "";
         for (int i = 0; i < cases.length; i++) {
             Act c = cases[i];

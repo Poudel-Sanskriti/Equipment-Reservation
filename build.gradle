@@ -31,7 +31,9 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'performance'   // run with ./gradlew performanceTest (NFR-03)
+    }
     testLogging {
         events 'passed', 'skipped', 'failed'
         exceptionFormat 'full'
@@ -53,6 +55,16 @@ tasks.register('fatJar', Jar) {
     from sourceSets.main.output
     dependsOn configurations.runtimeClasspath
     from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
+}
+
+// Performance test (NFR-03): 1,000 items, 5,000 reservations, 20 timed runs each.
+tasks.register('performanceTest', Test) {
+    group = 'verification'
+    description = 'Runs the NFR-03 performance test.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'performance' }
+    testLogging { events 'passed', 'failed'; showStandardStreams = true }
 }
 
 // Acceptance tests through the real windows (SRS section 7, NFR-09).

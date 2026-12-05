@@ -28,7 +28,7 @@ test cases that check it through the windows.
 | FR-39 | Local time, format YYYY-MM-DD HH:mm | DateTimesTest, ReserveControllerTest | AT-03, AT-11 |
 | NFR-01 | No partial transaction after a forced shutdown | DatabaseTransactionTest | AT-10 |
 | NFR-02 | Invalid input doesn't crash or leave partial changes | DatabaseTransactionTest (rollback), DateTimesTest, ReservationSystemTest (rejected input) | AT-11 |
-| NFR-03 | Performance (1,000 items, 5,000 reservations) | Performance test (separate report) | — |
+| NFR-03 | Performance (1,000 items, 5,000 reservations) | PerformanceTest (`./gradlew performanceTest`) | AT-12 |
 | NFR-04 | Errors identify the field and keep the input | ReserveControllerTest, CatalogControllerTest, DateTimesTest | AT-03, AT-11 |
 | NFR-05 | Package structure; model independent of view | MvcFrameworkTest | — |
 | NFR-06 | Javadoc | Checked by `javadoc -Xdoclint:all -private` (0 warnings) | — |

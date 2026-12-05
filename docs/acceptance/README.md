@@ -14,7 +14,7 @@ program is run on each.
 | macOS | `./gradlew acceptance` | `docs/acceptance/macos/` |
 | Windows | `gradlew.bat acceptance` | `docs/acceptance/windows/` |
 
-It takes about 4 minutes and opens and closes windows by itself; don't click or type while it runs.
+It takes about 5 minutes and opens and closes windows by itself; don't click or type while it runs.
 AT-05 waits up to a minute on purpose, to show the once-a-minute expiration check working.
 To run some cases only: `./gradlew acceptance -Ponly=AT-03,AT-04`.
 
@@ -43,8 +43,13 @@ results are the same on every computer and no step has to wait for real time to 
 | AT-09 | Maintenance | FR-31 to FR-34 |
 | AT-10 | Persistence | FR-35 to FR-37, NFR-01 |
 | AT-11 | Input handling and usability | NFR-02, NFR-04, FR-14 |
+| AT-12 | Performance (1,000 items, 5,000 reservations, 20 timed runs each) | NFR-03 |
 
-The performance requirement (NFR-03) is tested separately; see the performance test report. Requirement-by-requirement
+AT-12 does not use the windows: it builds the NFR-03 data set and times the same model operations the
+catalog and the reservation form call, and its report lists every run's time and the computer and Java version.
+The same check runs as a JUnit test with `./gradlew performanceTest` (skipped by the normal `test` task).
+
+Requirement-by-requirement
 coverage by JUnit tests and acceptance tests is in [traceability.md](traceability.md).
 
 `track-b.md` is the earlier manual checklist for the administrator screens, kept for reference.

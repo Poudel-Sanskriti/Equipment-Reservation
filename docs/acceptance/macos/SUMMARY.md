@@ -18,5 +18,6 @@
 | AT-09 | Maintenance | FR-31, FR-32, FR-33, FR-34 | PASS | [AT-09-maintenance.md](AT-09-maintenance.md) |
 | AT-10 | Persistence | FR-35, FR-36, FR-37, NFR-01 | PASS | [AT-10-persistence.md](AT-10-persistence.md) |
 | AT-11 | Input handling and usability | NFR-02, NFR-04, FR-14 | PASS | [AT-11-input-handling-and-usability.md](AT-11-input-handling-and-usability.md) |
+| AT-12 | Performance | NFR-03 | PASS | [AT-12-performance.md](AT-12-performance.md) |
 
-**11 of 11 passed.**
+**12 of 12 passed.**
