@@ -2,6 +2,7 @@ package equipmentReservation.model.admin;
 
 import equipmentReservation.model.Condition;
 import equipmentReservation.model.Equipment;
+import equipmentReservation.model.ExpirationService;
 import equipmentReservation.model.InvalidOperationException;
 import equipmentReservation.model.Reservation;
 import equipmentReservation.model.ReservationStatus;
@@ -348,10 +349,7 @@ public final class CirculationService {
      * @return the reservation with its deadline and effective status
      */
     private static Pickup pickup(Reservation r, int minutes, LocalDateTime now) {
-        LocalDateTime deadline = r.getStart().plusMinutes(minutes);
-        if (r.getEnd().isBefore(deadline)) {
-            deadline = r.getEnd();
-        }
+        LocalDateTime deadline = ExpirationService.pickupDeadline(r, minutes);
         ReservationStatus status = r.getStatus();
         if (status == ReservationStatus.ACTIVE && !now.isBefore(deadline)) {
             status = ReservationStatus.EXPIRED;
