@@ -1,14 +1,14 @@
-"""Write PlantUML (.puml) versions of the class diagrams and statecharts.
+"""Write the PlantUML class diagrams (class-diagram-*.puml) from model.json (written by reverse.py).
 
-Uses the same model.json (from reverse.py) and the same relationship rules as draw.py,
-and reads the statechart states and transitions from the .dot files written by states.py.
-Files go to plantuml/. Render on a machine with PlantUML installed:  plantuml -tsvg plantuml/*.puml
+Relationships: extends = generalization, implements = realization, a field whose type is another
+project class = navigable association named after the field (`*` for lists, maps, arrays and list
+models), a nested class = containment. Package prefixes are removed before matching type names.
+The statecharts (statechart-*.puml) are written by hand and are not generated here.
 """
-import json, os, re
+import json, re
 
 C = json.load(open('model.json'))  # written by reverse.py
 NAMES = set(C)
-os.makedirs('plantuml', exist_ok=True)
 
 
 def alias(n):
@@ -81,32 +81,7 @@ def class_diagram(fname, names, title):
     rels, ext = relations(names)
     for e in sorted(ext): out.append(f'class {e} <<Java library>>')
     out += rels + ['', '@enduml', '']
-    open('plantuml/' + fname + '.puml', 'w').write('\n'.join(out))
-
-
-def statechart(name):
-    """Convert a statechart .dot (from states.py) into PlantUML state syntax."""
-    dot = open(name + '.dot').read()
-    title = re.search(r'label=<<B>(.*?)</B>>', dot).group(1)
-    states = re.findall(r'(\w+) \[shape=box, [^\]]*?label="((?:[^"\\]|\\.)*)"', dot)
-    notes = re.findall(r'(\w+) \[shape=note, [^\]]*?label="((?:[^"\\]|\\.)*)"', dot)
-    note_for = dict(re.findall(r'(\w+) -> (\w+) \[style=dotted', dot))
-    out = ['@startuml', 'skinparam shadowing false', 'skinparam defaultFontName Helvetica',
-           'left to right direction', f'title {title}', '']
-    for sid, label in states:
-        out.append(f'state "{label}" as {sid}')
-    out.append('')
-    for src, dst, rest in re.findall(r'(\w+) -> (\w+)( \[label="(?:[^"\\]|\\.)*"\])?', dot):
-        if src in note_for: continue
-        s = '[*]' if src == 'init' else src
-        d = '[*]' if dst == 'fin' else dst
-        lab = re.search(r'label="((?:[^"\\]|\\.)*)"', rest)
-        out.append(f'{s} --> {d}' + (f' : {lab.group(1)}' if lab else ''))
-    for nid, label in notes:
-        if nid in note_for:
-            out.append(f'note right of {note_for[nid]}\n  ' + label.replace('\\n', '\n  ') + '\nend note')
-    out += ['', '@enduml', '']
-    open('plantuml/' + name + '.puml', 'w').write('\n'.join(out))
+    open(fname + '.puml', 'w').write('\n'.join(out))
 
 
 ALL = list(C)
@@ -121,6 +96,4 @@ class_diagram('class-diagram-full', ALL, 'Equipment Reservation System: complete
 class_diagram('class-diagram-mvc', MVC, 'MVC architecture: framework interfaces, abstract classes and their implementations')
 class_diagram('class-diagram-model', MODEL, 'Model package: domain, services, exceptions and persistence')
 class_diagram('class-diagram-view-controller', VC, 'View and controller packages')
-for s in ('statechart-reservation', 'statechart-equipment', 'statechart-maintenance', 'statechart-screens'):
-    statechart(s)
 print('ok')

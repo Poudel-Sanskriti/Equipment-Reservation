@@ -1,20 +1,21 @@
 # Final UML diagrams
 
-These diagrams are **reverse-engineered from the final code**, the last step of the course process
-("Reverse engineer the code to produce a consistent UML class diagram"). The earlier design-time
-files in `docs/uml/` (`class-diagram-initial.puml`, `class-diagram-admin.puml`, …) are kept as history.
+These diagrams are **reverse-engineered from the final code** with a deterministic tool, the last step of the
+course process ("Generate a UML class diagram from the implementation using a deterministic tool"). They are
+written in PlantUML, as in the course's Account Manager example. Each diagram has its `.puml` source and the
+rendered `.svg` and `.png`. The earlier design-time files in `docs/uml/` are kept as history.
 
 ## Class diagrams
 
 | File | Contents |
 |---|---|
-| `class-diagram-full` (.svg / .pdf) | Every class, abstract class, interface, enumeration, record and exception in all packages, with attributes, constructors, operations (including `main`) and the exceptions each operation `throws`. Zoom in on the SVG or PDF. |
+| `class-diagram-full` | Every class, abstract class, interface, enumeration, record and exception in all packages, with attributes, constructors, operations (including `main`) and the exceptions each operation `throws`. Zoom in on the SVG. |
 | `class-diagram-mvc` | The MVC architecture: `Model`, `View`, `Controller`, `ModelListener`, `ModelEvent`, `AbstractModel`, `AbstractController`, `JFrameView` and the classes that implement them. |
 | `class-diagram-model` | The model packages: domain classes, services, exceptions and persistence. |
 | `class-diagram-view-controller` | The view and controller packages. |
 
-Notation: hollow-triangle solid line = generalization (extends); hollow-triangle dashed line = realization (implements);
-open arrow = navigable association named after the attribute, with multiplicity `1` or `*`; dotted line with a circle = nested class.
+Notation: hollow triangle, solid line = generalization (extends); hollow triangle, dashed line = realization (implements);
+open arrow = navigable association named after the attribute, with multiplicity `1` or `*`; circled plus = nested class.
 `+` public, `#` protected, `-` private, `~` package; underlined = static; italic = abstract.
 
 ## Statecharts
@@ -28,16 +29,15 @@ open arrow = navigable association named after the attribute, with multiplicity 
 
 ## Regenerating
 
-Requires Java 17 and Graphviz (`dot`). From the project root:
+Requires Java 17 and PlantUML (`brew install plantuml`). The class diagrams are generated from the compiled code;
+the statecharts are written by hand, so edit `statechart-*.puml` directly. From the project root:
 
 ```bash
 ./gradlew compileJava
 cd docs/uml/final
 python3 tools/reverse.py ../../../build/classes/java/main   # reads the classes with javap, writes model.json
-python3 tools/draw.py                                       # class diagrams
-python3 tools/states.py                                     # statecharts
-python3 tools/puml.py                                       # PlantUML versions in plantuml/
-plantuml -tsvg plantuml/*.puml                              # needs PlantUML installed
+python3 tools/puml.py                                       # writes class-diagram-*.puml
+rm model.json                                               # temporary file, do not commit
+plantuml -tsvg *.puml
+PLANTUML_LIMIT_SIZE=16384 plantuml -tpng *.puml             # the full diagram is wider than the default PNG limit
 ```
-
-The `plantuml/` folder holds the same diagrams in PlantUML form, generated from the same model and the same rules.

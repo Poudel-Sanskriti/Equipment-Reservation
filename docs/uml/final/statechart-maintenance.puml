@@ -1,3 +1,4 @@
+' Hand-written statechart, checked against the code and the SRS. Edit this file, then render: plantuml -tsvg -tpng statechart-maintenance.puml
 @startuml
 skinparam shadowing false
 skinparam defaultFontName Helvetica
