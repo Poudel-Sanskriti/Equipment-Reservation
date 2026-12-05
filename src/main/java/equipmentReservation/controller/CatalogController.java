@@ -4,13 +4,17 @@ import equipmentReservation.model.AuthorizationException;
 import equipmentReservation.model.Equipment;
 import equipmentReservation.model.NotFoundException;
 import equipmentReservation.model.ReservationSystem;
+import equipmentReservation.model.ValidationException;
+import equipmentReservation.util.DateTimes;
 import equipmentReservation.view.CatalogView;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.Map;
 
 /**
  * Handles the catalog's gestures: search, clear, opening the reservation
  * form and My Reservations, sign-out, and the administrator buttons
- * (FR-03 to FR-05).
+ * (FR-03 to FR-07).
  */
 public class CatalogController extends AbstractController {
 
@@ -55,6 +59,7 @@ public class CatalogController extends AbstractController {
         CatalogView view = (CatalogView) getView();
         switch (option) {
             case "search" -> search();
+            case "refresh" -> refresh();
             case "clear" -> {
                 view.clearFilters();
                 search();
@@ -71,19 +76,54 @@ public class CatalogController extends AbstractController {
         }
     }
 
-    /** Runs the search with the current filters (FR-04, FR-05). */
+    /**
+     * Shows the items matching the filters. When a period is entered, also
+     * shows whether each item is available for it (FR-06, FR-07); a missing or
+     * invalid time is reported and the period is ignored.
+     */
     private void search() {
+        ((CatalogView) getView()).clearMessage();
+        refresh();
+    }
+
+    /**
+     * Reloads the table with the current filters without clearing the message,
+     * for example after another window adds or cancels a reservation.
+     */
+    private void refresh() {
         CatalogView view = (CatalogView) getView();
-        view.clearMessage();
         try {
             int total = system.searchCatalog("", null).size();
             var items = system.searchCatalog(view.getNameQuery(), view.getSelectedCategory());
-            view.showResults(items, total, system.getEquipmentRestrictions(items));
+            Map<String, String> restrictions = system.getEquipmentRestrictions(items);
+            Map<String, String> unavailable = null;
+            if (!view.getPeriodStart().isEmpty() || !view.getPeriodEnd().isEmpty()) {
+                try {
+                    unavailable = system.checkAvailability(items,
+                            time(view.getPeriodStart()), time(view.getPeriodEnd()));
+                } catch (ValidationException e) {
+                    view.showResults(items, total, restrictions);
+                    view.showError(e.getMessage());
+                    return;
+                }
+            }
+            view.showResults(items, total, restrictions, unavailable);
         } catch (AuthorizationException e) {
             view.showError(e.getMessage());
         } catch (SQLException e) {
             view.showError("Could not load the catalog: " + e.getMessage());
         }
+    }
+
+    /**
+     * Parses a typed time.
+     *
+     * @param text the typed text
+     * @return the time, or {@code null} if the text is blank
+     * @throws ValidationException if the text is not in the expected format
+     */
+    private static LocalDateTime time(String text) throws ValidationException {
+        return text.isEmpty() ? null : DateTimes.parse(text);
     }
 
     /**

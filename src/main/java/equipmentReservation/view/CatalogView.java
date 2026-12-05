@@ -5,6 +5,7 @@ import equipmentReservation.model.Equipment;
 import equipmentReservation.model.ModelEvent;
 import equipmentReservation.model.ReservationSystem;
 import equipmentReservation.model.User;
+import equipmentReservation.util.DateTimes;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -13,7 +14,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -25,6 +25,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.RowSorter.SortKey;
 import javax.swing.SortOrder;
 import javax.swing.table.TableRowSorter;
@@ -45,8 +46,8 @@ public class CatalogView extends JFrameView {
     /** Text shown in the category filter for "no filter". */
     public static final String ALL_CATEGORIES = "All categories";
 
-    /** Text shown in cells that are not available yet. */
-    private static final String NOT_YET = "—";
+    /** Text shown in the availability column when no period is entered. */
+    private static final String NO_PERIOD = "—";
 
     /** Name search field. */
     private final JTextField name = new JTextField(14);
@@ -54,10 +55,10 @@ public class CatalogView extends JFrameView {
     /** Category filter. */
     private final JComboBox<String> category = new JComboBox<>();
 
-    /** Requested start (availability work). */
+    /** Requested start of the period to check (FR-06). */
     private final JTextField start = new JTextField(14);
 
-    /** Requested end (availability work). */
+    /** Requested end of the period to check (FR-06). */
     private final JTextField end = new JTextField(14);
 
     /** Catalog table. */
@@ -126,11 +127,11 @@ public class CatalogView extends JFrameView {
             }
         });
 
-        String later = "Coming with the availability check (Track A, FR-06)";
-        Ui.comingSoon(start, later);
-        Ui.comingSoon(end, later);
-        start.setText("YYYY-MM-DD HH:mm");
-        end.setText("YYYY-MM-DD HH:mm");
+        String tip = "Enter a period as " + DateTimes.PATTERN + " to check availability; leave both empty to see all items.";
+        start.setToolTipText(tip);
+        end.setToolTipText(tip);
+        start.addActionListener(e -> send("search"));
+        end.addActionListener(e -> send("search"));
 
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         row1.add(new JLabel("Name"));
@@ -150,6 +151,9 @@ public class CatalogView extends JFrameView {
         row2.add(Box.createHorizontalStrut(8));
         row2.add(search);
         row2.add(clear);
+        JLabel format = new JLabel(DateTimes.PATTERN);
+        format.setFont(format.getFont().deriveFont(Font.ITALIC, format.getFont().getSize2D() - 1));
+        row2.add(format);
         JPanel filters = new JPanel();
         filters.setLayout(new BoxLayout(filters, BoxLayout.Y_AXIS));
         filters.setBorder(BorderFactory.createEmptyBorder(10, 8, 6, 8));
@@ -273,10 +277,30 @@ public class CatalogView extends JFrameView {
     }
 
     /**
-     * Resets the name and category filters.
+     * Returns the typed start of the period to check.
+     *
+     * @return the start text, possibly blank
+     */
+    public String getPeriodStart() {
+        return start.getText().trim();
+    }
+
+    /**
+     * Returns the typed end of the period to check.
+     *
+     * @return the end text, possibly blank
+     */
+    public String getPeriodEnd() {
+        return end.getText().trim();
+    }
+
+    /**
+     * Resets the name, category and period filters.
      */
     public void clearFilters() {
         name.setText("");
+        start.setText("");
+        end.setText("");
         if (category.getItemCount() > 0) {
             category.setSelectedIndex(0);
         }
@@ -300,6 +324,20 @@ public class CatalogView extends JFrameView {
      * @param restrictions current restrictions keyed by equipment ID
      */
     public void showResults(List<Equipment> items, int total, Map<String, String> restrictions) {
+        showResults(items, total, restrictions, null);
+    }
+
+    /**
+     * Shows the catalog results, current restrictions, and availability for the
+     * requested period (FR-06, FR-07).
+     * @param items the matching equipment
+     * @param total the total catalog size
+     * @param restrictions current restrictions keyed by equipment ID
+     * @param unavailable why each item is unavailable for the requested period, keyed by
+     *                    equipment ID, or {@code null} when no period was entered
+     */
+    public void showResults(List<Equipment> items, int total, Map<String, String> restrictions,
+            Map<String, String> unavailable) {
         this.restrictions = restrictions;
         DefaultTableModel m = (DefaultTableModel) table.getModel();
         table.clearSelection();
@@ -310,8 +348,7 @@ public class CatalogView extends JFrameView {
         for (Equipment e : items) {
             shown.put(e.getId(), e);
             m.addRow(new Object[] {e.getId(), e.getName(), e.getCategory(), Ui.pretty(e.getCondition()),
-                Ui.pretty(e.getOperationalStatus()), restrictions.containsKey(e.getId())
-                        ? "Unavailable – " + restrictions.get(e.getId()) : NOT_YET});
+                Ui.pretty(e.getOperationalStatus()), availability(e.getId(), unavailable)});
         }
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(m);
         for (int col = 0; col < m.getColumnCount(); col++) {
@@ -323,6 +360,19 @@ public class CatalogView extends JFrameView {
         if (items.isEmpty()) {
             Ui.showInfo(message, "No equipment matches your search.");
         }
+    }
+
+    /**
+     * Returns the text for an item's availability cell.
+     * @param id the equipment ID
+     * @param unavailable reasons for the requested period, or {@code null} when no period was entered
+     * @return "Available", "Unavailable – reason", or a dash when no period was entered
+     */
+    private String availability(String id, Map<String, String> unavailable) {
+        if (unavailable == null) {
+            return restrictions.containsKey(id) ? "Unavailable – " + restrictions.get(id) : NO_PERIOD;
+        }
+        return unavailable.containsKey(id) ? "Unavailable – " + unavailable.get(id) : "Available";
     }
 
     /**
@@ -419,12 +469,21 @@ public class CatalogView extends JFrameView {
     }
 
     /**
-     * Nothing to refresh yet; availability will be refreshed here later.
+     * Refreshes the table when reservations are added, cancelled or expired, so
+     * the availability column stays current (FR-07).
      *
      * @param e the change event
      */
     @Override
     public void modelChanged(ModelEvent e) {
-        // availability (Track A) will refresh the table when reservations change
+        String command = e.getActionCommand();
+        if (ReservationSystem.RESERVATION_ADDED.equals(command)
+                || ReservationSystem.RESERVATIONS_CHANGED.equals(command)) {
+            if (SwingUtilities.isEventDispatchThread()) {
+                send("refresh");
+            } else {
+                SwingUtilities.invokeLater(() -> send("refresh"));
+            }
+        }
     }
 }

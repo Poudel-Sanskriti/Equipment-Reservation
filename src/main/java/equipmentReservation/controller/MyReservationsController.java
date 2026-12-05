@@ -36,7 +36,8 @@ public class MyReservationsController extends AbstractController {
     public void refresh() {
         MyReservationsView view = (MyReservationsView) getView();
         try {
-            view.showReservations(system.getMyReservations(), system.getPickupWindowMinutes());
+            view.showReservations(system.getMyReservations(), system.getPickupWindowMinutes(),
+                    system.getMyCheckoutTimes());
         } catch (AuthorizationException e) {
             view.showError(e.getMessage());
         } catch (SQLException e) {

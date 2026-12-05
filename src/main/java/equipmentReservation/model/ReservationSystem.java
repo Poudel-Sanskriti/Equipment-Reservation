@@ -248,6 +248,54 @@ public class ReservationSystem extends AbstractModel {
     }
 
     /**
+     * Checks which items are available for a requested period (FR-06, FR-07).
+     * Overdue reservations are expired first (FR-16). An item is unavailable if it
+     * is non-operational, under maintenance, checked out, or has an active
+     * reservation that overlaps the period; an end equal to another start is
+     * not an overlap (FR-11).
+     *
+     * @param items the catalog items to check
+     * @param start start of the requested period
+     * @param end   end of the requested period; must be after {@code start}
+     * @return the reason each unavailable item cannot be used, keyed by equipment ID;
+     *         items not in the map are available
+     * @throws AuthorizationException if nobody is signed in
+     * @throws ValidationException    if start or end is missing, or end is not after start
+     * @throws SQLException           if the records cannot be read
+     */
+    public Map<String, String> checkAvailability(List<Equipment> items, LocalDateTime start, LocalDateTime end)
+            throws AuthorizationException, ValidationException, SQLException {
+        session.requireSignedIn();
+        if (start == null || end == null) {
+            throw new ValidationException("Enter both a start and an end time to check availability.");
+        }
+        if (!end.isAfter(start)) {
+            throw new ValidationException("End time must be later than the start time.");
+        }
+        expireOverdue();
+        Map<String, String> unavailable = new HashMap<>();
+        try (var conn = db.getConnection()) {
+            for (Equipment item : items) {
+                String reason = item.isOperational() ? CirculationService.equipmentRestriction(conn, item.getId())
+                        : "non-operational";
+                if (reason == null) {
+                    for (Reservation other : reservations.findActiveByEquipment(conn, item.getId())) {
+                        if (other.overlaps(start, end)) {
+                            reason = "reserved from " + DateTimes.format(other.getStart())
+                                    + " to " + DateTimes.format(other.getEnd());
+                            break;
+                        }
+                    }
+                }
+                if (reason != null) {
+                    unavailable.put(item.getId(), reason);
+                }
+            }
+        }
+        return unavailable;
+    }
+
+    /**
      * Tells why an item cannot be reserved, or {@code null} if it can (FR-09).
      * This is the one place the wording lives, so the screen and the model
      * give the same reason. Checkout and maintenance are checked separately
@@ -274,6 +322,60 @@ public class ReservationSystem extends AbstractModel {
         session.requireRole(Role.BORROWER);
         expireOverdue();
         return reservations.findByBorrower(session.getCurrentUser().getUsername());
+    }
+
+    /**
+     * When a reservation's item was checked out and returned (FR-19).
+     *
+     * @param checkedOutAt when the item was handed to the borrower
+     * @param returnedAt   when the item came back, or {@code null} if it is still out
+     */
+    public record CheckoutTimes(LocalDateTime checkedOutAt, LocalDateTime returnedAt) { }
+
+    /**
+     * Returns the checkout and return times of the signed-in borrower's
+     * reservations, for the history (FR-19).
+     *
+     * @return the times keyed by reservation ID; reservations never checked out are absent
+     * @throws AuthorizationException if the signed-in user is not a borrower
+     * @throws SQLException           if the checkout records cannot be read
+     */
+    public Map<String, CheckoutTimes> getMyCheckoutTimes() throws AuthorizationException, SQLException {
+        session.requireRole(Role.BORROWER);
+        Map<String, CheckoutTimes> times = new HashMap<>();
+        try (var conn = db.getConnection();
+             var statement = conn.prepareStatement("""
+                     SELECT c.reservation_id, c.checked_out_at, c.returned_at
+                     FROM checkouts c JOIN reservations r ON r.id = c.reservation_id
+                     WHERE r.borrower = ?
+                     """)) {
+            statement.setString(1, session.getCurrentUser().getUsername());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    times.put(rows.getString(1),
+                            new CheckoutTimes(time(rows.getString(2)), time(rows.getString(3))));
+                }
+            }
+        }
+        return times;
+    }
+
+    /**
+     * Reads a stored time.
+     *
+     * @param text the stored text, or {@code null}
+     * @return the time, or {@code null} if none is stored
+     * @throws SQLException if the stored text is not a valid time
+     */
+    private static LocalDateTime time(String text) throws SQLException {
+        if (text == null) {
+            return null;
+        }
+        try {
+            return DateTimes.parse(text);
+        } catch (ValidationException e) {
+            throw new SQLException("Invalid time in the database: " + text, e);
+        }
     }
 
     /**
