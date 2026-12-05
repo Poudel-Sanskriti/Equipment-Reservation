@@ -1,0 +1,316 @@
+@startuml
+set separator none
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+top to bottom direction
+title View and controller packages
+
+package "equipmentReservation" {
+  class "Main" as Main {
+    {static} ~ DEFAULT_DB: String
+    - Main()
+    {static} + main(String[]): void
+  }
+}
+
+package "equipmentReservation.controller" {
+  abstract class "AbstractController" as AbstractController {
+    - model: Model
+    - view: View
+    # AbstractController()
+    + setModel(Model): void
+    + getModel(): Model
+    + setView(View): void
+    + getView(): View
+    {abstract} + operation(String): void
+  }
+  class "AppNavigator" as AppNavigator {
+    - session: Session
+    - system: ReservationSystem
+    - equipmentService: EquipmentService
+    - settings: SettingsService
+    - circulation: CirculationService
+    - clock: Clock
+    - current: JFrame
+    + AppNavigator(Session, ReservationSystem, Clock, Database)
+    + getCurrent(): JFrame
+    + showLogin(): void
+    + showCatalog(): void
+    + showEquipmentManagement(): void
+    + showCirculation(boolean): void
+    + showSettings(): void
+    + showMyReservations(): void
+    + openReserveDialog(Equipment): void
+    + reservationCreated(ReserveDialog, Reservation): void
+    + signOut(): void
+    + exit(): void
+    - switchTo(JFrame): void
+  }
+  class "CatalogController" as CatalogController {
+    - navigator: AppNavigator
+    - system: ReservationSystem
+    + CatalogController(AppNavigator, ReservationSystem)
+    + load(): void
+    + operation(String): void
+    - search(): void
+    - reserveSelected(CatalogView): void
+  }
+  interface "Controller" as Controller {
+    {abstract} + setModel(Model): void
+    {abstract} + getModel(): Model
+    {abstract} + setView(View): void
+    {abstract} + getView(): View
+  }
+  class "LoginController" as LoginController {
+    - navigator: AppNavigator
+    - session: Session
+    + LoginController(AppNavigator, Session)
+    + operation(String): void
+  }
+  class "MyReservationsController" as MyReservationsController {
+    - navigator: AppNavigator
+    - system: ReservationSystem
+    + MyReservationsController(AppNavigator, ReservationSystem)
+    + refresh(): void
+    + cancelSelected(): void
+    + operation(String): void
+  }
+  class "ReserveController" as ReserveController {
+    - navigator: AppNavigator
+    - system: ReservationSystem
+    + ReserveController(AppNavigator, ReservationSystem)
+    + operation(String): void
+    {static} + endAfter(String, Duration): String throws ValidationException
+    {static} + extendEnd(String, String, Duration): String throws ValidationException
+    - quickEnd(ReserveDialog, Duration): void
+    - resetEnd(ReserveDialog): void
+    - confirm(ReserveDialog): void
+  }
+}
+
+package "equipmentReservation.model" {
+  abstract class "AbstractModel" as AbstractModel {
+    - listeners: List<ModelListener>
+    # AbstractModel()
+    + addModelListener(ModelListener): void
+    + removeModelListener(ModelListener): void
+    + notifyChanged(ModelEvent): void
+  }
+  interface "Model" as Model {
+    {abstract} + notifyChanged(ModelEvent): void
+  }
+  class "ModelEvent" as ModelEvent {
+    + ModelEvent(Object, int, String)
+  }
+  interface "ModelListener" as ModelListener {
+    {abstract} + modelChanged(ModelEvent): void
+  }
+}
+
+package "equipmentReservation.view" {
+  class "CatalogView" as CatalogView {
+    {static} + ALL_CATEGORIES: String
+    {static} - NOT_YET: String
+    - name: JTextField
+    - category: JComboBox<String>
+    - start: JTextField
+    - end: JTextField
+    - table: JTable
+    - message: JLabel
+    {static} - SORT_OPTIONS: String[]
+    - reserveButton: JButton
+    - sortBy: JComboBox<String>
+    - count: JLabel
+    - restrictions: Map<String, String>
+    - detailName: JLabel
+    - detailId: JLabel
+    - detailDescription: JLabel
+    - detailState: JLabel
+    - detailNote: JLabel
+    - shown: Map<String, Equipment>
+    + CatalogView(ReservationSystem, Controller, User)
+    + setCategories(List<String>): void
+    + getNameQuery(): String
+    + getSelectedCategory(): String
+    + clearFilters(): void
+    + showResults(List<Equipment>, int): void
+    + showResults(List<Equipment>, int, Map<String, String>): void
+    - applySort(): void
+    - showDetails(): void
+    + getSelectedEquipmentId(): String
+    + showError(String): void
+    + showInfo(String): void
+    + clearMessage(): void
+    + modelChanged(ModelEvent): void
+  }
+  class "CirculationDialog" as CirculationDialog {
+    - service: CirculationService
+    - message: JLabel
+    + CirculationDialog(JFrame, CirculationService, boolean, List<Equipment>)
+    - circulationTabs(): JTabbedPane
+    - maintenancePanel(List<Equipment>): JPanel
+    - confirm(String, Object): boolean
+    - button(String, CirculationDialog.Action): JButton
+    - run(CirculationDialog.Action): void
+    {static} - itemLabel(Equipment): String
+  }
+  interface "CirculationDialog.Action" as CirculationDialog_Action {
+    {abstract} + run(): void throws Exception
+  }
+  class "CirculationDialog.Grid" as CirculationDialog_Grid {
+    - model: DefaultTableModel
+    - table: JTable
+    ~ Grid(String...)
+    ~ add(Object...): void
+    ~ clear(): void
+    ~ selectedId(): String
+    ~ panel(JPanel): JPanel
+  }
+  class "EquipmentManagementDialog" as EquipmentManagementDialog {
+    - service: EquipmentService
+    - rows: DefaultListModel<EquipmentManagementDialog.ItemRow>
+    - items: JList<EquipmentManagementDialog.ItemRow>
+    + EquipmentManagementDialog(JFrame, EquipmentService)
+    - refresh(): void
+    - editEquipment(Equipment): void
+    - returnToService(Equipment): void
+    - showError(Exception): void
+  }
+  class "EquipmentManagementDialog.ItemRow" as EquipmentManagementDialog_ItemRow <<record>> {
+    - item: Equipment
+    - ItemRow(Equipment)
+    + item(): Equipment
+  }
+  abstract class "JFrameView" as JFrameView {
+    - model: Model
+    - controller: Controller
+    + JFrameView(Model, Controller)
+    + getController(): Controller
+    + setController(Controller): void
+    + getModel(): Model
+    + setModel(Model): void
+    + dispose(): void
+    # send(String): void
+  }
+  class "LoginView" as LoginView {
+    - username: JTextField
+    - password: JPasswordField
+    - message: JLabel
+    + LoginView(Session, Controller)
+    + getUsername(): String
+    + getPassword(): String
+    + showError(String): void
+    + modelChanged(ModelEvent): void
+  }
+  class "MyReservationsView" as MyReservationsView {
+    {static} - NOT_YET: String
+    - table: JTable
+    - history: JTable
+    - tabs: JTabbedPane
+    - cancel: JButton
+    - activeRows: List<Reservation>
+    - message: JLabel
+    + MyReservationsView(ReservationSystem, Controller, User)
+    + showReservations(List<Reservation>, int): void
+    + getSelectedActiveReservation(): Reservation
+    + confirmCancel(Reservation): boolean
+    + showInfo(String): void
+    {static} - itemText(Reservation): String
+    + showError(String): void
+    + modelChanged(ModelEvent): void
+  }
+  class "ReserveDialog" as ReserveDialog {
+    - item: Equipment
+    - start: JTextField
+    - end: JTextField
+    - message: JLabel
+    + ReserveDialog(ReservationSystem, Controller, Equipment, String, String)
+    + getItem(): Equipment
+    + getStartText(): String
+    + getEndText(): String
+    + setEndText(String): void
+    + clearError(): void
+    + showFieldError(String, String): void
+    + showError(String): void
+    + modelChanged(ModelEvent): void
+  }
+  class "Theme" as Theme {
+    {static} ~ BRAND: Color
+    {static} ~ BRAND_LIGHT: Color
+    {static} ~ GOOD: Color
+    {static} ~ BAD: Color
+    {static} - FONT_SIZE: int
+    - Theme()
+    {static} + install(): void
+  }
+  class "Ui" as Ui {
+    {static} ~ APP_NAME: String
+    {static} - ERROR_FG: Color
+    {static} - ERROR_BG: Color
+    {static} - INFO_FG: Color
+    {static} - INFO_BG: Color
+    {static} - ORIGINAL_BORDER: String
+    {static} - WRAP: String
+    - Ui()
+    {static} ~ title(JFrame, String): void
+    {static} ~ messageBox(): JLabel
+    {static} ~ messageBox(int): JLabel
+    {static} ~ showError(JLabel, String): void
+    {static} ~ showInfo(JLabel, String): void
+    {static} ~ clear(JLabel): void
+    {static} - relayout(JLabel): void
+    {static} - show(JLabel, String, Color, Color): void
+    {static} - escape(String): String
+    {static} ~ header(String, User, JButton): JPanel
+    {static} ~ band(String, String): JPanel
+    {static} ~ table(String...): JTable
+    {static} ~ fitColumns(JTable): void
+    {static} ~ pretty(Enum<?>): String
+    {static} ~ comingSoon(JComponent, String): void
+    {static} ~ markField(JComponent, boolean): void
+    {static} ~ statusRenderer(): TableCellRenderer
+  }
+  interface "View" as View {
+    {abstract} + getController(): Controller
+    {abstract} + setController(Controller): void
+    {abstract} + getModel(): Model
+    {abstract} + setModel(Model): void
+  }
+}
+
+class ActionEvent <<Java library>>
+class JDialog <<Java library>>
+class JFrame <<Java library>>
+AbstractController ..|> Controller
+AbstractController --> "1" Model : model
+AbstractController --> "1" View : view
+AbstractModel ..|> Model
+AbstractModel --> "*" ModelListener : listeners
+CatalogController --|> AbstractController
+CatalogController --> "1" AppNavigator : navigator
+CatalogView --|> JFrameView
+CirculationDialog --|> JDialog
+CirculationDialog +-- CirculationDialog_Action
+CirculationDialog +-- CirculationDialog_Grid
+EquipmentManagementDialog --|> JDialog
+EquipmentManagementDialog --> "*" EquipmentManagementDialog_ItemRow : rows
+EquipmentManagementDialog +-- EquipmentManagementDialog_ItemRow
+JFrameView --|> JFrame
+JFrameView ..|> View
+JFrameView ..|> ModelListener
+JFrameView --> "1" Model : model
+JFrameView --> "1" Controller : controller
+LoginController --|> AbstractController
+LoginController --> "1" AppNavigator : navigator
+LoginView --|> JFrameView
+ModelEvent --|> ActionEvent
+MyReservationsController --|> AbstractController
+MyReservationsController --> "1" AppNavigator : navigator
+MyReservationsView --|> JFrameView
+ReserveController --|> AbstractController
+ReserveController --> "1" AppNavigator : navigator
+ReserveDialog --|> JFrameView
+
+@enduml

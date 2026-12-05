@@ -1,0 +1,319 @@
+@startuml
+set separator none
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+top to bottom direction
+title MVC architecture: framework interfaces, abstract classes and their implementations
+
+package "equipmentReservation" {
+  class "Main" as Main {
+    {static} ~ DEFAULT_DB: String
+    - Main()
+    {static} + main(String[]): void
+  }
+}
+
+package "equipmentReservation.controller" {
+  abstract class "AbstractController" as AbstractController {
+    - model: Model
+    - view: View
+    # AbstractController()
+    + setModel(Model): void
+    + getModel(): Model
+    + setView(View): void
+    + getView(): View
+    {abstract} + operation(String): void
+  }
+  class "AppNavigator" as AppNavigator {
+    - session: Session
+    - system: ReservationSystem
+    - equipmentService: EquipmentService
+    - settings: SettingsService
+    - circulation: CirculationService
+    - clock: Clock
+    - current: JFrame
+    + AppNavigator(Session, ReservationSystem, Clock, Database)
+    + getCurrent(): JFrame
+    + showLogin(): void
+    + showCatalog(): void
+    + showEquipmentManagement(): void
+    + showCirculation(boolean): void
+    + showSettings(): void
+    + showMyReservations(): void
+    + openReserveDialog(Equipment): void
+    + reservationCreated(ReserveDialog, Reservation): void
+    + signOut(): void
+    + exit(): void
+    - switchTo(JFrame): void
+  }
+  class "CatalogController" as CatalogController {
+    - navigator: AppNavigator
+    - system: ReservationSystem
+    + CatalogController(AppNavigator, ReservationSystem)
+    + load(): void
+    + operation(String): void
+    - search(): void
+    - reserveSelected(CatalogView): void
+  }
+  interface "Controller" as Controller {
+    {abstract} + setModel(Model): void
+    {abstract} + getModel(): Model
+    {abstract} + setView(View): void
+    {abstract} + getView(): View
+  }
+  class "LoginController" as LoginController {
+    - navigator: AppNavigator
+    - session: Session
+    + LoginController(AppNavigator, Session)
+    + operation(String): void
+  }
+  class "MyReservationsController" as MyReservationsController {
+    - navigator: AppNavigator
+    - system: ReservationSystem
+    + MyReservationsController(AppNavigator, ReservationSystem)
+    + refresh(): void
+    + cancelSelected(): void
+    + operation(String): void
+  }
+  class "ReserveController" as ReserveController {
+    - navigator: AppNavigator
+    - system: ReservationSystem
+    + ReserveController(AppNavigator, ReservationSystem)
+    + operation(String): void
+    {static} + endAfter(String, Duration): String throws ValidationException
+    {static} + extendEnd(String, String, Duration): String throws ValidationException
+    - quickEnd(ReserveDialog, Duration): void
+    - resetEnd(ReserveDialog): void
+    - confirm(ReserveDialog): void
+  }
+}
+
+package "equipmentReservation.model" {
+  abstract class "AbstractModel" as AbstractModel {
+    - listeners: List<ModelListener>
+    # AbstractModel()
+    + addModelListener(ModelListener): void
+    + removeModelListener(ModelListener): void
+    + notifyChanged(ModelEvent): void
+  }
+  interface "Model" as Model {
+    {abstract} + notifyChanged(ModelEvent): void
+  }
+  class "ModelEvent" as ModelEvent {
+    + ModelEvent(Object, int, String)
+  }
+  interface "ModelListener" as ModelListener {
+    {abstract} + modelChanged(ModelEvent): void
+  }
+  class "ReservationSystem" as ReservationSystem {
+    {static} + MAX_DAYS: int
+    {static} + MAX_ACTIVE: int
+    {static} + TIMER_SECONDS: int
+    {static} + RESERVATION_ADDED: String
+    {static} + RESERVATIONS_CHANGED: String
+    - db: Database
+    - session: Session
+    - equipment: EquipmentRepository
+    - reservations: ReservationRepository
+    - expiration: ExpirationService
+    - expirationTimer: ScheduledExecutorService
+    - clock: Clock
+    + ReservationSystem(Database, Session)
+    + ReservationSystem(Database, Session, Clock)
+    + getSession(): Session
+    + searchCatalog(String, String): List<Equipment> throws AuthorizationException, SQLException
+    + getCategories(): List<String> throws AuthorizationException, SQLException
+    + reserve(String, LocalDateTime, LocalDateTime): Reservation throws AuthorizationException, ValidationException, NotFoundException, ReservationConflictException, SQLException
+    + getEquipmentRestrictions(List<Equipment>): Map<String, String> throws SQLException
+    {static} + unavailableReason(Equipment): String
+    + getMyReservations(): List<Reservation> throws AuthorizationException, SQLException
+    + cancel(String): void throws AuthorizationException, NotFoundException, InvalidOperationException, SQLException
+    + getPickupWindowMinutes(): int throws SQLException
+    {static} - statusText(ReservationStatus): String
+    + expireOverdue(): int throws SQLException
+    + startExpirationTimer(): void
+    + stopExpirationTimer(): void
+  }
+  class "Session" as Session {
+    {static} + INVALID_CREDENTIALS: String
+    {static} + SIGNED_IN: String
+    {static} + SIGNED_OUT: String
+    - users: UserRepository
+    - currentUser: User
+    + Session(UserRepository)
+    + signIn(String, String): User throws ValidationException, AuthorizationException, SQLException
+    + signOut(): void
+    + getCurrentUser(): User
+    + isSignedIn(): boolean
+    + requireSignedIn(): void throws AuthorizationException
+    + requireRole(Role): void throws AuthorizationException
+  }
+}
+
+package "equipmentReservation.model.admin" {
+  class "EquipmentService" as EquipmentService {
+    - store: EquipmentAdminStore
+    - currentUser: Supplier<User>
+    - clock: Clock
+    + EquipmentService(EquipmentAdminStore, Supplier<User>, Clock)
+    - requireSignIn(): User throws AuthorizationException
+    - requireAdmin(): User throws AuthorizationException
+    - requireId(String): String throws ValidationException
+    - checkedEquipment(Equipment): Equipment throws ValidationException
+    + addEquipment(Equipment): void throws Exception
+    + updateEquipment(Equipment): void throws Exception
+    + getEquipment(String): Equipment throws Exception
+    + listEquipment(): List<Equipment> throws Exception
+    + listCategories(): List<String> throws Exception
+    + returnToService(String, Condition): Equipment throws Exception
+    - equipmentChanged(): void
+  }
+  class "SettingsService" as SettingsService {
+    - store: SettingsStore
+    - currentUser: Supplier<User>
+    + SettingsService(SettingsStore, Supplier<User>)
+    + getPickupWindowMinutes(): int throws Exception
+    + setPickupWindowMinutes(int): void throws Exception
+    - requireSignIn(): User throws AuthorizationException
+  }
+}
+
+package "equipmentReservation.view" {
+  class "CatalogView" as CatalogView {
+    {static} + ALL_CATEGORIES: String
+    {static} - NOT_YET: String
+    - name: JTextField
+    - category: JComboBox<String>
+    - start: JTextField
+    - end: JTextField
+    - table: JTable
+    - message: JLabel
+    {static} - SORT_OPTIONS: String[]
+    - reserveButton: JButton
+    - sortBy: JComboBox<String>
+    - count: JLabel
+    - restrictions: Map<String, String>
+    - detailName: JLabel
+    - detailId: JLabel
+    - detailDescription: JLabel
+    - detailState: JLabel
+    - detailNote: JLabel
+    - shown: Map<String, Equipment>
+    + CatalogView(ReservationSystem, Controller, User)
+    + setCategories(List<String>): void
+    + getNameQuery(): String
+    + getSelectedCategory(): String
+    + clearFilters(): void
+    + showResults(List<Equipment>, int): void
+    + showResults(List<Equipment>, int, Map<String, String>): void
+    - applySort(): void
+    - showDetails(): void
+    + getSelectedEquipmentId(): String
+    + showError(String): void
+    + showInfo(String): void
+    + clearMessage(): void
+    + modelChanged(ModelEvent): void
+  }
+  abstract class "JFrameView" as JFrameView {
+    - model: Model
+    - controller: Controller
+    + JFrameView(Model, Controller)
+    + getController(): Controller
+    + setController(Controller): void
+    + getModel(): Model
+    + setModel(Model): void
+    + dispose(): void
+    # send(String): void
+  }
+  class "LoginView" as LoginView {
+    - username: JTextField
+    - password: JPasswordField
+    - message: JLabel
+    + LoginView(Session, Controller)
+    + getUsername(): String
+    + getPassword(): String
+    + showError(String): void
+    + modelChanged(ModelEvent): void
+  }
+  class "MyReservationsView" as MyReservationsView {
+    {static} - NOT_YET: String
+    - table: JTable
+    - history: JTable
+    - tabs: JTabbedPane
+    - cancel: JButton
+    - activeRows: List<Reservation>
+    - message: JLabel
+    + MyReservationsView(ReservationSystem, Controller, User)
+    + showReservations(List<Reservation>, int): void
+    + getSelectedActiveReservation(): Reservation
+    + confirmCancel(Reservation): boolean
+    + showInfo(String): void
+    {static} - itemText(Reservation): String
+    + showError(String): void
+    + modelChanged(ModelEvent): void
+  }
+  class "ReserveDialog" as ReserveDialog {
+    - item: Equipment
+    - start: JTextField
+    - end: JTextField
+    - message: JLabel
+    + ReserveDialog(ReservationSystem, Controller, Equipment, String, String)
+    + getItem(): Equipment
+    + getStartText(): String
+    + getEndText(): String
+    + setEndText(String): void
+    + clearError(): void
+    + showFieldError(String, String): void
+    + showError(String): void
+    + modelChanged(ModelEvent): void
+  }
+  interface "View" as View {
+    {abstract} + getController(): Controller
+    {abstract} + setController(Controller): void
+    {abstract} + getModel(): Model
+    {abstract} + setModel(Model): void
+  }
+}
+
+class ActionEvent <<Java library>>
+class JFrame <<Java library>>
+AbstractController ..|> Controller
+AbstractController --> "1" Model : model
+AbstractController --> "1" View : view
+AbstractModel ..|> Model
+AbstractModel --> "*" ModelListener : listeners
+AppNavigator --> "1" Session : session
+AppNavigator --> "1" ReservationSystem : system
+AppNavigator --> "1" EquipmentService : equipmentService
+AppNavigator --> "1" SettingsService : settings
+CatalogController --|> AbstractController
+CatalogController --> "1" AppNavigator : navigator
+CatalogController --> "1" ReservationSystem : system
+CatalogView --|> JFrameView
+EquipmentService --|> AbstractModel
+JFrameView --|> JFrame
+JFrameView ..|> View
+JFrameView ..|> ModelListener
+JFrameView --> "1" Model : model
+JFrameView --> "1" Controller : controller
+LoginController --|> AbstractController
+LoginController --> "1" AppNavigator : navigator
+LoginController --> "1" Session : session
+LoginView --|> JFrameView
+ModelEvent --|> ActionEvent
+MyReservationsController --|> AbstractController
+MyReservationsController --> "1" AppNavigator : navigator
+MyReservationsController --> "1" ReservationSystem : system
+MyReservationsView --|> JFrameView
+ReservationSystem --|> AbstractModel
+ReservationSystem --> "1" Session : session
+ReserveController --|> AbstractController
+ReserveController --> "1" AppNavigator : navigator
+ReserveController --> "1" ReservationSystem : system
+ReserveDialog --|> JFrameView
+Session --|> AbstractModel
+SettingsService --|> AbstractModel
+
+@enduml

@@ -1,0 +1,10 @@
+digraph G { graph [rankdir=LR, bgcolor="white", fontname="Helvetica", nodesep=0.5, ranksep=0.9, pad=0.3, label=<<B>MaintenanceRecord statechart</B>>, labelloc=t, fontsize=16 ];
+edge [color="#6F7E8C", fontname="Helvetica", fontsize=9, fontcolor="#5B6B7A", arrowsize=0.8];
+init [shape=circle, style=filled, fillcolor="#1E2A36", width=0.18, label=""]; fin [shape=doublecircle, style=filled, fillcolor="#1E2A36", width=0.14, label=""];
+Open [shape=box, style="rounded,filled", fillcolor="#FFF3E0", color="#9A5B13", penwidth=2, fontname="Helvetica", fontsize=12, fontcolor="#1E2A36", label="Open", margin="0.25,0.1"]; Closed [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#1F4E79", penwidth=1.4, fontname="Helvetica", fontsize=12, fontcolor="#1E2A36", label="Closed", margin="0.25,0.1"];
+init -> Open [label="openMaintenance(item, reason, confirmed)\n[admin, reason given, item not checked out\nand not already under maintenance,\naffected reservations confirmed]\n/ record item, reason, start time"];
+Open -> Closed [label="closeMaintenance(id) [admin]\n/ record return-to-service time"];
+Closed -> fin;
+n6 [shape=note, style=filled, fillcolor="#FFF8E1", color="#C9B26B", fontname="Helvetica", fontsize=9, fontcolor="#1E2A36", label="While open: the item cannot be reserved\nor checked out (FR-32); its reservations stay\nand still cancel and expire normally (FR-34)"];
+n7 [shape=note, style=filled, fillcolor="#FFF8E1", color="#C9B26B", fontname="Helvetica", fontsize=9, fontcolor="#1E2A36", label="Closing does not cancel reservations\nand does not change the item's\noperational status (FR-33)"];
+n6 -> Open [style=dotted, arrowhead=none]; n7 -> Closed [style=dotted, arrowhead=none]; }

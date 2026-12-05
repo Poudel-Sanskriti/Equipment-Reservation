@@ -1,0 +1,20 @@
+digraph G { graph [rankdir=LR, bgcolor="white", fontname="Helvetica", nodesep=0.5, ranksep=0.9, pad=0.3, label=<<B>Equipment statechart (OperationalStatus, checkout and maintenance)</B>>, labelloc=t, fontsize=16 ];
+edge [color="#6F7E8C", fontname="Helvetica", fontsize=9, fontcolor="#5B6B7A", arrowsize=0.8];
+init [shape=circle, style=filled, fillcolor="#1E2A36", width=0.18, label=""];
+Op [shape=box, style="rounded,filled", fillcolor="#E8F1EA", color="#2E7D5B", penwidth=2, fontname="Helvetica", fontsize=12, fontcolor="#1E2A36", label="Operational", margin="0.25,0.1"]; Out [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#1F4E79", penwidth=1.4, fontname="Helvetica", fontsize=12, fontcolor="#1E2A36", label="Checked out", margin="0.25,0.1"]; NonOp [shape=box, style="rounded,filled", fillcolor="#FBE9E7", color="#B23A3A", penwidth=1.4, fontname="Helvetica", fontsize=12, fontcolor="#1E2A36", label="Non-operational", margin="0.25,0.1"]; MOp [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#1F4E79", penwidth=1.4, fontname="Helvetica", fontsize=12, fontcolor="#1E2A36", label="Maintenance\n(operational item)", margin="0.25,0.1"]; MNon [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#1F4E79", penwidth=1.4, fontname="Helvetica", fontsize=12, fontcolor="#1E2A36", label="Maintenance\n(non-operational item)", margin="0.25,0.1"];
+init -> Op [label="add equipment [Operational]"];
+init -> NonOp [label="add equipment [Non-operational]"];
+Op -> Out [label="checkOut [active reservation,\nwithin pickup window]"];
+Out -> Op [label="returnItem [Good or Fair]"];
+Out -> NonOp [label="returnItem [Damaged]"];
+Op -> NonOp [label="edit status [Non-operational]"];
+NonOp -> Op [label="returnToService [Good or Fair]"];
+Op -> MOp [label="openMaintenance\n[reason, affected reservations confirmed]"];
+MOp -> Op [label="closeMaintenance"];
+NonOp -> MNon [label="openMaintenance\n[reason, affected reservations confirmed]"];
+MOp -> MNon [label="edit status [Non-operational]"];
+MNon -> NonOp [label="closeMaintenance"];
+n3 [shape=note, style=filled, fillcolor="#FFF8E1", color="#C9B26B", fontname="Helvetica", fontsize=9, fontcolor="#1E2A36", label="Cannot be reserved or checked out:\nnon-operational, checked out,\nor under maintenance (FR-09)"];
+n4 [shape=note, style=filled, fillcolor="#FFF8E1", color="#C9B26B", fontname="Helvetica", fontsize=9, fontcolor="#1E2A36", label="Status cannot be edited while checked out:\nrecord the return first (Damaged makes\nthe item Non-operational, FR-29)"];
+n5 [shape=note, style=filled, fillcolor="#FFF8E1", color="#C9B26B", fontname="Helvetica", fontsize=9, fontcolor="#1E2A36", label="Edit cannot set Operational:\nonly Return to Service can (FR-23).\nClosing maintenance keeps the status."];
+n3 -> NonOp [style=dotted, arrowhead=none]; n4 -> Out [style=dotted, arrowhead=none]; n5 -> MNon [style=dotted, arrowhead=none]; }
