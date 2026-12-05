@@ -277,6 +277,73 @@ public class ReservationSystem extends AbstractModel {
     }
 
     /**
+     * Cancels one of the signed-in borrower's active reservations (FR-18).
+     * Overdue reservations are expired first, so a reservation whose pickup
+     * time has passed can no longer be cancelled. The record is kept with the
+     * status {@code CANCELLED} and its period becomes free again.
+     *
+     * @param id the reservation to cancel
+     * @throws AuthorizationException    if the signed-in user is not a borrower, or the
+     *                                   reservation belongs to another borrower
+     * @throws NotFoundException         if no reservation has this id
+     * @throws InvalidOperationException if the reservation is not active
+     * @throws SQLException              if the database operation fails
+     */
+    public void cancel(String id) throws AuthorizationException, NotFoundException,
+            InvalidOperationException, SQLException {
+        session.requireRole(Role.BORROWER);
+        String me = session.getCurrentUser().getUsername();
+        try {
+            db.inTransaction(conn -> {
+                expiration.expireOverdue(conn);
+                Reservation r = reservations.findById(conn, id);
+                if (!r.getBorrower().getUsername().equals(me)) {
+                    throw new AuthorizationException("You can only cancel your own reservations.");
+                }
+                if (r.getStatus() != ReservationStatus.ACTIVE) {
+                    throw new InvalidOperationException("Only active reservations can be cancelled (this one is "
+                            + statusText(r.getStatus()) + ").");
+                }
+                try (var update = conn.prepareStatement(
+                        "UPDATE reservations SET status = 'CANCELLED' WHERE id = ? AND status = 'ACTIVE'")) {
+                    update.setString(1, id);
+                    update.executeUpdate();
+                }
+            });
+        } catch (AuthorizationException | NotFoundException | InvalidOperationException | SQLException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        notifyChanged(new ModelEvent(this, ActionEvent.ACTION_PERFORMED, RESERVATIONS_CHANGED));
+    }
+
+    /**
+     * Returns the saved pickup window, so screens can show each reservation's
+     * pickup deadline (FR-15).
+     *
+     * @return the pickup window in minutes ({@value ExpirationService#DEFAULT_WINDOW_MINUTES} if none is saved)
+     * @throws SQLException if the setting cannot be read
+     */
+    public int getPickupWindowMinutes() throws SQLException {
+        try (var conn = db.getConnection()) {
+            Integer saved = new SqliteAdminStore(db).getPickupWindowMinutes(conn);
+            return saved == null ? ExpirationService.DEFAULT_WINDOW_MINUTES : saved;
+        }
+    }
+
+    /**
+     * Turns a status into words for messages, e.g. "Checked out".
+     *
+     * @param status the status
+     * @return the status in words
+     */
+    private static String statusText(ReservationStatus status) {
+        String words = status.name().replace('_', ' ').toLowerCase(Locale.ROOT);
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
+    /**
      * Expires every reservation whose pickup deadline has passed (FR-16, FR-38)
      * and tells the screens if anything changed. Runs at startup, before
      * reserving and listing reservations, and every minute on a timer.
