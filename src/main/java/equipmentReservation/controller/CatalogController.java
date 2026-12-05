@@ -103,7 +103,8 @@ public class CatalogController extends AbstractController {
                             time(view.getPeriodStart()), time(view.getPeriodEnd()));
                 } catch (ValidationException e) {
                     view.showResults(items, total, restrictions);
-                    view.showError(e.getMessage());
+                    view.showPeriodError(periodErrorField(view.getPeriodStart(), view.getPeriodEnd()),
+                            e.getMessage());
                     return;
                 }
             }
@@ -112,6 +113,40 @@ public class CatalogController extends AbstractController {
             view.showError(e.getMessage());
         } catch (SQLException e) {
             view.showError("Could not load the catalog: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Tells which period field holds the error, so the screen can mark it (NFR-04).
+     * A missing time is reported on the empty field, a badly formatted time on
+     * its own field, and an end that is not after the start on the end field.
+     *
+     * @param startText the typed start
+     * @param endText   the typed end
+     * @return "start" or "end", or {@code null} if the period is valid or both fields are empty
+     */
+    public static String periodErrorField(String startText, String endText) {
+        String start = startText == null ? "" : startText.trim();
+        String end = endText == null ? "" : endText.trim();
+        if (start.isEmpty() && end.isEmpty()) {
+            return null;
+        }
+        if (start.isEmpty()) {
+            return "start";
+        }
+        if (end.isEmpty()) {
+            return "end";
+        }
+        LocalDateTime from;
+        try {
+            from = DateTimes.parse(start);
+        } catch (ValidationException e) {
+            return "start";
+        }
+        try {
+            return DateTimes.parse(end).isAfter(from) ? null : "end";
+        } catch (ValidationException e) {
+            return "end";
         }
     }
 
