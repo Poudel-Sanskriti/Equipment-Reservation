@@ -339,6 +339,8 @@ public class CatalogView extends JFrameView {
     public void showResults(List<Equipment> items, int total, Map<String, String> restrictions,
             Map<String, String> unavailable) {
         this.restrictions = restrictions;
+        Ui.markField(start, false);
+        Ui.markField(end, false);
         DefaultTableModel m = (DefaultTableModel) table.getModel();
         table.clearSelection();
         table.setRowSorter(null);
@@ -441,6 +443,19 @@ public class CatalogView extends JFrameView {
         int modelRow = table.convertRowIndexToModel(row);
         return modelRow < 0 || modelRow >= table.getModel().getRowCount()
                 ? null : table.getModel().getValueAt(modelRow, 0).toString();
+    }
+
+    /**
+     * Shows a period error and marks the field that holds it in red; the typed
+     * text stays in the fields for correction (NFR-04).
+     *
+     * @param field "start" or "end", or {@code null} to mark neither
+     * @param text  the error message
+     */
+    public void showPeriodError(String field, String text) {
+        Ui.markField(start, "start".equals(field));
+        Ui.markField(end, "end".equals(field));
+        Ui.showError(message, text);
     }
 
     /**
