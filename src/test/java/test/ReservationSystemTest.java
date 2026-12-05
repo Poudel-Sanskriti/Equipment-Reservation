@@ -138,6 +138,7 @@ class ReservationSystemTest {
         system.reserve("EQ-004", at(1, 10), at(1, 12));
         system.reserve("EQ-004", at(1, 12), at(1, 14));
         system.reserve("EQ-004", at(1, 8), at(1, 10));
+        session.signIn("mlee", "password2"); // jsmith is at the 3-active limit (FR-10)
         system.reserve("EQ-006", at(1, 10), at(1, 12));
         assertEquals(3, new ReservationRepository(db).findActiveByEquipment("EQ-004").size());
     }
@@ -202,5 +203,55 @@ class ReservationSystemTest {
         assertEquals(null, ReservationSystem.unavailableReason(canon));
         assertEquals("EQ-005 Nikon D3500 is non-operational and cannot be reserved.",
                 ReservationSystem.unavailableReason(nikon));
+    }
+
+    @Test
+    void startInThePastIsRejectedButNowIsAllowed() throws Exception {
+        session.signIn("jsmith", "password1");
+        LocalDateTime nowMinute = NOW.withSecond(0);
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> system.reserve("EQ-004", nowMinute.minusMinutes(1), nowMinute.plusHours(1)));
+        assertEquals("Start time cannot be in the past.", e.getMessage());
+        assertTrue(events.isEmpty());
+        system.reserve("EQ-004", nowMinute, nowMinute.plusHours(1));
+    }
+
+    @Test
+    void reservationCanBeAtMostSevenDaysLong() throws Exception {
+        session.signIn("jsmith", "password1");
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> system.reserve("EQ-004", at(1, 10), at(8, 10).plusMinutes(1)));
+        assertEquals("A reservation can be at most 7 days long.", e.getMessage());
+        system.reserve("EQ-004", at(1, 10), at(8, 10));
+    }
+
+    @Test
+    void borrowerCanHoldAtMostThreeActiveReservations() throws Exception {
+        session.signIn("jsmith", "password1");
+        system.reserve("EQ-001", at(1, 10), at(1, 12));
+        system.reserve("EQ-002", at(1, 10), at(1, 12));
+        system.reserve("EQ-003", at(1, 10), at(1, 12));
+        events.clear();
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> system.reserve("EQ-004", at(1, 10), at(1, 12)));
+        assertEquals("You already have 3 active reservations (the maximum).", e.getMessage());
+        assertTrue(events.isEmpty());
+        assertEquals(3, new ReservationRepository(db).findByBorrower("jsmith").size());
+        session.signIn("mlee", "password2");
+        system.reserve("EQ-004", at(1, 10), at(1, 12));
+    }
+
+    @Test
+    void onlyActiveReservationsCountTowardTheLimit() throws Exception {
+        session.signIn("jsmith", "password1");
+        Reservation first = system.reserve("EQ-001", at(1, 10), at(1, 12));
+        system.reserve("EQ-002", at(1, 10), at(1, 12));
+        system.reserve("EQ-003", at(1, 10), at(1, 12));
+        try (var conn = db.getConnection();
+             var st = conn.prepareStatement("UPDATE reservations SET status = 'CANCELLED' WHERE id = ?")) {
+            st.setString(1, first.getId());
+            st.executeUpdate();
+        }
+        system.reserve("EQ-004", at(1, 10), at(1, 12));
     }
 }

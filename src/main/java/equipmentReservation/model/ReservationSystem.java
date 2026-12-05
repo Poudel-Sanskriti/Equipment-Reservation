@@ -26,6 +26,13 @@ import java.util.TreeSet;
  */
 public class ReservationSystem extends AbstractModel {
 
+    /** Longest allowed reservation, in days (FR-10). */
+    public static final int MAX_DAYS = 7;
+
+    /** Most active reservations one borrower may hold at once (FR-10). */
+    public static final int MAX_ACTIVE = 3;
+
+
     /** Command sent to listeners after a reservation is created. */
     public static final String RESERVATION_ADDED = "reservationAdded";
 
@@ -120,17 +127,23 @@ public class ReservationSystem extends AbstractModel {
     }
 
     /**
-     * Creates a reservation for the signed-in borrower (FR-08, FR-11, FR-13).
-     * The overlap check and the save run in one transaction, so two
-     * overlapping requests cannot both be saved.
+     * Creates a reservation for the signed-in borrower (FR-08, FR-10, FR-11, FR-13).
+     * The start may not be in the past, the period may be at most
+     * {@value #MAX_DAYS} days, and a borrower may hold at most
+     * {@value #MAX_ACTIVE} active reservations. The limit check, the overlap
+     * check and the save run in one transaction, so two overlapping requests
+     * cannot both be saved.
      *
      * @param equipmentId the item to reserve
      * @param start       start of the period
      * @param end         end of the period; must be after {@code start}
      * @return the new, active reservation
      * @throws AuthorizationException       if the signed-in user is not a borrower
-     * @throws ValidationException          if start or end is missing, end is not after start,
-     *                                      or the item is non-operational (FR-09)
+     * @throws ValidationException          if start or end is missing, the start is in the past,
+     *                                      end is not after start, the period is longer than
+     *                                      {@value #MAX_DAYS} days, the item cannot be reserved (FR-09),
+     *                                      or the borrower already has {@value #MAX_ACTIVE}
+     *                                      active reservations (FR-10)
      * @throws NotFoundException            if the item does not exist
      * @throws ReservationConflictException if an active reservation for the item overlaps the period
      * @throws SQLException                 if the database operation fails
@@ -145,11 +158,17 @@ public class ReservationSystem extends AbstractModel {
         if (end == null) {
             throw new ValidationException("End time is required.");
         }
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
+        if (start.isBefore(now)) {
+            throw new ValidationException("Start time cannot be in the past.");
+        }
         if (!end.isAfter(start)) {
             throw new ValidationException("End time must be later than the start time.");
         }
+        if (end.isAfter(start.plusDays(MAX_DAYS))) {
+            throw new ValidationException("A reservation can be at most " + MAX_DAYS + " days long.");
+        }
         User borrower = session.getCurrentUser();
-        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
         Reservation[] created = new Reservation[1];
         try {
             db.inTransaction(conn -> {
@@ -161,6 +180,12 @@ public class ReservationSystem extends AbstractModel {
                 String restriction = CirculationService.equipmentRestriction(conn, item.getId());
                 if (restriction != null) {
                     throw new ValidationException(item.getId() + " is " + restriction + " and cannot be reserved.");
+                }
+                long active = reservations.findByBorrower(conn, borrower.getUsername()).stream()
+                        .filter(r -> r.getStatus() == ReservationStatus.ACTIVE).count();
+                if (active >= MAX_ACTIVE) {
+                    throw new ValidationException("You already have " + MAX_ACTIVE
+                            + " active reservations (the maximum).");
                 }
                 for (Reservation other : reservations.findActiveByEquipment(conn, item.getId())) {
                     if (other.overlaps(start, end)) {
