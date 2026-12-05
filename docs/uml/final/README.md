@@ -15,8 +15,9 @@ rendered `.svg` and `.png`. The earlier design-time files in `docs/uml/` are kep
 | `class-diagram-view-controller` | The view and controller packages. |
 
 Notation: hollow triangle, solid line = generalization (extends); hollow triangle, dashed line = realization (implements);
-open arrow = navigable association named after the attribute, with multiplicity `1` or `*`; circled plus = nested class.
+open arrow = navigable association named after the attribute (one arrow per pair of classes, listing every attribute that holds the other class), with multiplicity `1` or `*`; circled plus = nested class.
 `+` public, `#` protected, `-` private, `~` package; underlined = static; italic = abstract.
+Members the Java compiler adds by itself (enum constructors, `values`/`valueOf`, and record `equals`/`hashCode`/`toString` not written in the code) are not shown.
 
 ## Statecharts
 

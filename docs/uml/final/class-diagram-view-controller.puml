@@ -55,6 +55,9 @@ package "equipmentReservation.controller" {
     + load(): void
     + operation(String): void
     - search(): void
+    - refresh(): void
+    {static} + periodErrorField(String, String): String
+    {static} - time(String): LocalDateTime throws ValidationException
     - reserveSelected(CatalogView): void
   }
   interface "Controller" as Controller {
@@ -102,6 +105,7 @@ package "equipmentReservation.model" {
     {abstract} + notifyChanged(ModelEvent): void
   }
   class "ModelEvent" as ModelEvent {
+    {static} - serialVersionUID: long
     + ModelEvent(Object, int, String)
   }
   interface "ModelListener" as ModelListener {
@@ -111,8 +115,9 @@ package "equipmentReservation.model" {
 
 package "equipmentReservation.view" {
   class "CatalogView" as CatalogView {
+    {static} - serialVersionUID: long
     {static} + ALL_CATEGORIES: String
-    {static} - NOT_YET: String
+    {static} - NO_PERIOD: String
     - name: JTextField
     - category: JComboBox<String>
     - start: JTextField
@@ -134,12 +139,17 @@ package "equipmentReservation.view" {
     + setCategories(List<String>): void
     + getNameQuery(): String
     + getSelectedCategory(): String
+    + getPeriodStart(): String
+    + getPeriodEnd(): String
     + clearFilters(): void
     + showResults(List<Equipment>, int): void
     + showResults(List<Equipment>, int, Map<String, String>): void
+    + showResults(List<Equipment>, int, Map<String, String>, Map<String, String>): void
+    - availability(String, Map<String, String>): String
     - applySort(): void
     - showDetails(): void
     + getSelectedEquipmentId(): String
+    + showPeriodError(String, String): void
     + showError(String): void
     + showInfo(String): void
     + clearMessage(): void
@@ -181,9 +191,11 @@ package "equipmentReservation.view" {
   class "EquipmentManagementDialog.ItemRow" as EquipmentManagementDialog_ItemRow <<record>> {
     - item: Equipment
     - ItemRow(Equipment)
+    + toString(): String
     + item(): Equipment
   }
   abstract class "JFrameView" as JFrameView {
+    {static} - serialVersionUID: long
     - model: Model
     - controller: Controller
     + JFrameView(Model, Controller)
@@ -195,6 +207,7 @@ package "equipmentReservation.view" {
     # send(String): void
   }
   class "LoginView" as LoginView {
+    {static} - serialVersionUID: long
     - username: JTextField
     - password: JPasswordField
     - message: JLabel
@@ -205,6 +218,7 @@ package "equipmentReservation.view" {
     + modelChanged(ModelEvent): void
   }
   class "MyReservationsView" as MyReservationsView {
+    {static} - serialVersionUID: long
     {static} - NOT_YET: String
     - table: JTable
     - history: JTable
@@ -213,7 +227,7 @@ package "equipmentReservation.view" {
     - activeRows: List<Reservation>
     - message: JLabel
     + MyReservationsView(ReservationSystem, Controller, User)
-    + showReservations(List<Reservation>, int): void
+    + showReservations(List<Reservation>, int, Map<String, ReservationSystem.CheckoutTimes>): void
     + getSelectedActiveReservation(): Reservation
     + confirmCancel(Reservation): boolean
     + showInfo(String): void
@@ -222,6 +236,7 @@ package "equipmentReservation.view" {
     + modelChanged(ModelEvent): void
   }
   class "ReserveDialog" as ReserveDialog {
+    {static} - serialVersionUID: long
     - item: Equipment
     - start: JTextField
     - end: JTextField
@@ -295,7 +310,7 @@ CirculationDialog --|> JDialog
 CirculationDialog +-- CirculationDialog_Action
 CirculationDialog +-- CirculationDialog_Grid
 EquipmentManagementDialog --|> JDialog
-EquipmentManagementDialog --> "*" EquipmentManagementDialog_ItemRow : rows
+EquipmentManagementDialog --> "*" EquipmentManagementDialog_ItemRow : rows, items
 EquipmentManagementDialog +-- EquipmentManagementDialog_ItemRow
 JFrameView --|> JFrame
 JFrameView ..|> View

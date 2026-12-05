@@ -31,6 +31,12 @@ for f in files:
     if any(e.startswith('Enum<') for e in exts): kind='enum'; exts=[]
     if 'Record' in exts: kind='record'; exts=[]
     attrs=[];ops=[];consts=[]
+    generated=set()  # record toString/hashCode/equals made by the compiler (an invokedynamic to the record's own method), not written in the code
+    if kind=='record':
+        code=subprocess.run(['javap','-c','-p','-cp',ROOT,f],capture_output=True,text=True).stdout
+        for part in re.split(r'\n  (?=\S)', code):
+            mm=re.search(r'\b(toString|hashCode|equals)\(', part.split('\n')[0])
+            if mm and re.search(r'InvokeDynamic #\d+:'+mm.group(1)+r':', part): generated.add(mm.group(1))
     for l in lines[1:]:
         l=l.strip().rstrip(';')
         if l in ('}','static {}') or not l: continue
@@ -42,7 +48,7 @@ for f in files:
             ret,mname,params,throws=mm.groups()
             if mname.startswith('lambda$') or mname.startswith('access$') or '$' in mname.split('.')[-1] and not mname.endswith(name.split('.')[-1]): continue
             if kind=='enum' and (mname.split('.')[-1] in ('values','valueOf') or mname.split('.')[-1]==name.split('.')[-1]): continue
-            if kind=='record' and mname in ('toString','hashCode','equals'): continue
+            if kind=='record' and mname in ('toString','hashCode','equals') and mname in generated: continue
             ps=[simple(p.strip()) for p in params.split(',')] if params.strip() else []
             ret=simple(ret.strip())
             mn=mname.split('.')[-1].replace('$','.')
@@ -55,7 +61,6 @@ for f in files:
             if kind=='enum' and re.match(r'public static final \S+ [A-Z_]+$',l) and simple(l.split()[-2]).split('.')[-1]==name.split('.')[-1]:
                 consts.append(l.split()[-1]); continue
             if '$VALUES' in l or '$' in l.split()[-1]: continue
-            if 'serialVersionUID' in l: continue
             fm=re.match(r'(?:(?:public|protected|private|static|final|transient|volatile)\s+)*(.+?)\s+([\w$]+)$',l)
             if not fm: continue
             t,n=fm.groups(); attrs.append((f"{vis} {n}: {simple(t)}", static, t))

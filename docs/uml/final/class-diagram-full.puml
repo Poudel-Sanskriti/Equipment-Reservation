@@ -55,6 +55,9 @@ package "equipmentReservation.controller" {
     + load(): void
     + operation(String): void
     - search(): void
+    - refresh(): void
+    {static} + periodErrorField(String, String): String
+    {static} - time(String): LocalDateTime throws ValidationException
     - reserveSelected(CatalogView): void
   }
   interface "Controller" as Controller {
@@ -99,6 +102,7 @@ package "equipmentReservation.model" {
     + notifyChanged(ModelEvent): void
   }
   class "AuthorizationException" as AuthorizationException <<exception>> {
+    {static} - serialVersionUID: long
     + AuthorizationException(String)
   }
   class "Checks" as Checks {
@@ -112,6 +116,7 @@ package "equipmentReservation.model" {
     DAMAGED
   }
   class "ConflictException" as ConflictException <<exception>> {
+    {static} - serialVersionUID: long
     + ConflictException(String)
   }
   class "Equipment" as Equipment {
@@ -140,18 +145,21 @@ package "equipmentReservation.model" {
     + expireOverdue(Connection): int throws SQLException
   }
   class "InvalidOperationException" as InvalidOperationException <<exception>> {
+    {static} - serialVersionUID: long
     + InvalidOperationException(String)
   }
   interface "Model" as Model {
     {abstract} + notifyChanged(ModelEvent): void
   }
   class "ModelEvent" as ModelEvent {
+    {static} - serialVersionUID: long
     + ModelEvent(Object, int, String)
   }
   interface "ModelListener" as ModelListener {
     {abstract} + modelChanged(ModelEvent): void
   }
   class "NotFoundException" as NotFoundException <<exception>> {
+    {static} - serialVersionUID: long
     + NotFoundException(String)
   }
   enum "OperationalStatus" as OperationalStatus {
@@ -179,6 +187,7 @@ package "equipmentReservation.model" {
     + overlaps(LocalDateTime, LocalDateTime): boolean
   }
   class "ReservationConflictException" as ReservationConflictException <<exception>> {
+    {static} - serialVersionUID: long
     + ReservationConflictException(String)
   }
   enum "ReservationStatus" as ReservationStatus {
@@ -208,14 +217,24 @@ package "equipmentReservation.model" {
     + getCategories(): List<String> throws AuthorizationException, SQLException
     + reserve(String, LocalDateTime, LocalDateTime): Reservation throws AuthorizationException, ValidationException, NotFoundException, ReservationConflictException, SQLException
     + getEquipmentRestrictions(List<Equipment>): Map<String, String> throws SQLException
+    + checkAvailability(List<Equipment>, LocalDateTime, LocalDateTime): Map<String, String> throws AuthorizationException, ValidationException, SQLException
     {static} + unavailableReason(Equipment): String
     + getMyReservations(): List<Reservation> throws AuthorizationException, SQLException
+    + getMyCheckoutTimes(): Map<String, ReservationSystem.CheckoutTimes> throws AuthorizationException, SQLException
+    {static} - time(String): LocalDateTime throws SQLException
     + cancel(String): void throws AuthorizationException, NotFoundException, InvalidOperationException, SQLException
     + getPickupWindowMinutes(): int throws SQLException
     {static} - statusText(ReservationStatus): String
     + expireOverdue(): int throws SQLException
     + startExpirationTimer(): void
     + stopExpirationTimer(): void
+  }
+  class "ReservationSystem.CheckoutTimes" as ReservationSystem_CheckoutTimes <<record>> {
+    - checkedOutAt: LocalDateTime
+    - returnedAt: LocalDateTime
+    + CheckoutTimes(LocalDateTime, LocalDateTime)
+    + checkedOutAt(): LocalDateTime
+    + returnedAt(): LocalDateTime
   }
   enum "Role" as Role {
     BORROWER
@@ -248,6 +267,7 @@ package "equipmentReservation.model" {
     + isAdmin(): boolean
   }
   class "ValidationException" as ValidationException <<exception>> {
+    {static} - serialVersionUID: long
     + ValidationException(String)
   }
 }
@@ -448,8 +468,9 @@ package "equipmentReservation.util" {
 
 package "equipmentReservation.view" {
   class "CatalogView" as CatalogView {
+    {static} - serialVersionUID: long
     {static} + ALL_CATEGORIES: String
-    {static} - NOT_YET: String
+    {static} - NO_PERIOD: String
     - name: JTextField
     - category: JComboBox<String>
     - start: JTextField
@@ -471,12 +492,17 @@ package "equipmentReservation.view" {
     + setCategories(List<String>): void
     + getNameQuery(): String
     + getSelectedCategory(): String
+    + getPeriodStart(): String
+    + getPeriodEnd(): String
     + clearFilters(): void
     + showResults(List<Equipment>, int): void
     + showResults(List<Equipment>, int, Map<String, String>): void
+    + showResults(List<Equipment>, int, Map<String, String>, Map<String, String>): void
+    - availability(String, Map<String, String>): String
     - applySort(): void
     - showDetails(): void
     + getSelectedEquipmentId(): String
+    + showPeriodError(String, String): void
     + showError(String): void
     + showInfo(String): void
     + clearMessage(): void
@@ -518,9 +544,11 @@ package "equipmentReservation.view" {
   class "EquipmentManagementDialog.ItemRow" as EquipmentManagementDialog_ItemRow <<record>> {
     - item: Equipment
     - ItemRow(Equipment)
+    + toString(): String
     + item(): Equipment
   }
   abstract class "JFrameView" as JFrameView {
+    {static} - serialVersionUID: long
     - model: Model
     - controller: Controller
     + JFrameView(Model, Controller)
@@ -532,6 +560,7 @@ package "equipmentReservation.view" {
     # send(String): void
   }
   class "LoginView" as LoginView {
+    {static} - serialVersionUID: long
     - username: JTextField
     - password: JPasswordField
     - message: JLabel
@@ -542,6 +571,7 @@ package "equipmentReservation.view" {
     + modelChanged(ModelEvent): void
   }
   class "MyReservationsView" as MyReservationsView {
+    {static} - serialVersionUID: long
     {static} - NOT_YET: String
     - table: JTable
     - history: JTable
@@ -550,7 +580,7 @@ package "equipmentReservation.view" {
     - activeRows: List<Reservation>
     - message: JLabel
     + MyReservationsView(ReservationSystem, Controller, User)
-    + showReservations(List<Reservation>, int): void
+    + showReservations(List<Reservation>, int, Map<String, ReservationSystem.CheckoutTimes>): void
     + getSelectedActiveReservation(): Reservation
     + confirmCancel(Reservation): boolean
     + showInfo(String): void
@@ -559,6 +589,7 @@ package "equipmentReservation.view" {
     + modelChanged(ModelEvent): void
   }
   class "ReserveDialog" as ReserveDialog {
+    {static} - serialVersionUID: long
     - item: Equipment
     - start: JTextField
     - end: JTextField
@@ -655,7 +686,7 @@ ConflictException --|> Exception
 Equipment --|> AbstractModel
 EquipmentManagementDialog --|> JDialog
 EquipmentManagementDialog --> "1" EquipmentService : service
-EquipmentManagementDialog --> "*" EquipmentManagementDialog_ItemRow : rows
+EquipmentManagementDialog --> "*" EquipmentManagementDialog_ItemRow : rows, items
 EquipmentManagementDialog_ItemRow --> "1" Equipment : item
 EquipmentManagementDialog +-- EquipmentManagementDialog_ItemRow
 EquipmentRepository --> "1" Database : db
@@ -692,6 +723,7 @@ ReservationSystem --> "1" Session : session
 ReservationSystem --> "1" EquipmentRepository : equipment
 ReservationSystem --> "1" ReservationRepository : reservations
 ReservationSystem --> "1" ExpirationService : expiration
+ReservationSystem +-- ReservationSystem_CheckoutTimes
 ReserveController --|> AbstractController
 ReserveController --> "1" AppNavigator : navigator
 ReserveController --> "1" ReservationSystem : system

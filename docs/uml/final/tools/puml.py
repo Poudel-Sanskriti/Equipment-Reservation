@@ -2,7 +2,7 @@
 
 Relationships: extends = generalization, implements = realization, a field whose type is another
 project class = navigable association named after the field (`*` for lists, maps, arrays and list
-models), a nested class = containment. Package prefixes are removed before matching type names.
+models), with one arrow per pair of classes listing every such field, a nested class = containment. Package prefixes are removed before matching type names.
 The statecharts (statechart-*.puml) are written by hand and are not generated here.
 """
 import json, re
@@ -53,16 +53,17 @@ def relations(names):
         for i in c['imp']:
             b = i.split('<')[0]
             if b in names: out.append(f'{alias(n)} ..|> {alias(b)}')
-        seen = set()
+        links = {}  # one arrow per pair of classes, listing every field that holds the other class
         for a in c['attrs']:
             t = a[2]
-            many = bool(re.search(r'List<|ListModel<|Map<|\[\]|Set<|Collection<', t))
+            many = bool(re.search(r'List<|ListModel<|JList<|Map<|\[\]|Set<|Collection<', t))
             simple = re.sub(r'\b[a-z]\w*\.', '', t.replace('$', '.'))  # drop package prefixes
-            for cand in re.findall(r'[A-Z]\w*(?:\.[A-Z]\w*)*', simple):
-                if cand in names and cand != n and cand not in seen and C[cand]['kind'] != 'enum':
-                    seen.add(cand)
-                    role = a[0].split(':')[0][2:]
-                    out.append(f'{alias(n)} --> "{"*" if many else "1"}" {alias(cand)} : {role}')
+            for cand in dict.fromkeys(re.findall(r'[A-Z]\w*(?:\.[A-Z]\w*)*', simple)):
+                if cand in names and cand != n and C[cand]['kind'] != 'enum':
+                    roles, was_many = links.get(cand, ([], False))
+                    links[cand] = (roles + [a[0].split(':')[0][2:]], was_many or many)
+        for cand, (roles, many) in links.items():
+            out.append(f'{alias(n)} --> "{"*" if many else "1"}" {alias(cand)} : {", ".join(roles)}')
         if '.' in n and n.split('.')[0] in names:
             out.append(f'{alias(n.split(".")[0])} +-- {alias(n)}')
     return out, ext

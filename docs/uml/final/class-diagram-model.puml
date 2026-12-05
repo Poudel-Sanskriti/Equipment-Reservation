@@ -16,6 +16,7 @@ package "equipmentReservation.model" {
     + notifyChanged(ModelEvent): void
   }
   class "AuthorizationException" as AuthorizationException <<exception>> {
+    {static} - serialVersionUID: long
     + AuthorizationException(String)
   }
   class "Checks" as Checks {
@@ -29,6 +30,7 @@ package "equipmentReservation.model" {
     DAMAGED
   }
   class "ConflictException" as ConflictException <<exception>> {
+    {static} - serialVersionUID: long
     + ConflictException(String)
   }
   class "Equipment" as Equipment {
@@ -57,18 +59,21 @@ package "equipmentReservation.model" {
     + expireOverdue(Connection): int throws SQLException
   }
   class "InvalidOperationException" as InvalidOperationException <<exception>> {
+    {static} - serialVersionUID: long
     + InvalidOperationException(String)
   }
   interface "Model" as Model {
     {abstract} + notifyChanged(ModelEvent): void
   }
   class "ModelEvent" as ModelEvent {
+    {static} - serialVersionUID: long
     + ModelEvent(Object, int, String)
   }
   interface "ModelListener" as ModelListener {
     {abstract} + modelChanged(ModelEvent): void
   }
   class "NotFoundException" as NotFoundException <<exception>> {
+    {static} - serialVersionUID: long
     + NotFoundException(String)
   }
   enum "OperationalStatus" as OperationalStatus {
@@ -96,6 +101,7 @@ package "equipmentReservation.model" {
     + overlaps(LocalDateTime, LocalDateTime): boolean
   }
   class "ReservationConflictException" as ReservationConflictException <<exception>> {
+    {static} - serialVersionUID: long
     + ReservationConflictException(String)
   }
   enum "ReservationStatus" as ReservationStatus {
@@ -125,14 +131,24 @@ package "equipmentReservation.model" {
     + getCategories(): List<String> throws AuthorizationException, SQLException
     + reserve(String, LocalDateTime, LocalDateTime): Reservation throws AuthorizationException, ValidationException, NotFoundException, ReservationConflictException, SQLException
     + getEquipmentRestrictions(List<Equipment>): Map<String, String> throws SQLException
+    + checkAvailability(List<Equipment>, LocalDateTime, LocalDateTime): Map<String, String> throws AuthorizationException, ValidationException, SQLException
     {static} + unavailableReason(Equipment): String
     + getMyReservations(): List<Reservation> throws AuthorizationException, SQLException
+    + getMyCheckoutTimes(): Map<String, ReservationSystem.CheckoutTimes> throws AuthorizationException, SQLException
+    {static} - time(String): LocalDateTime throws SQLException
     + cancel(String): void throws AuthorizationException, NotFoundException, InvalidOperationException, SQLException
     + getPickupWindowMinutes(): int throws SQLException
     {static} - statusText(ReservationStatus): String
     + expireOverdue(): int throws SQLException
     + startExpirationTimer(): void
     + stopExpirationTimer(): void
+  }
+  class "ReservationSystem.CheckoutTimes" as ReservationSystem_CheckoutTimes <<record>> {
+    - checkedOutAt: LocalDateTime
+    - returnedAt: LocalDateTime
+    + CheckoutTimes(LocalDateTime, LocalDateTime)
+    + checkedOutAt(): LocalDateTime
+    + returnedAt(): LocalDateTime
   }
   enum "Role" as Role {
     BORROWER
@@ -165,6 +181,7 @@ package "equipmentReservation.model" {
     + isAdmin(): boolean
   }
   class "ValidationException" as ValidationException <<exception>> {
+    {static} - serialVersionUID: long
     + ValidationException(String)
   }
 }
@@ -379,6 +396,7 @@ ReservationSystem --> "1" Session : session
 ReservationSystem --> "1" EquipmentRepository : equipment
 ReservationSystem --> "1" ReservationRepository : reservations
 ReservationSystem --> "1" ExpirationService : expiration
+ReservationSystem +-- ReservationSystem_CheckoutTimes
 SampleDataSeeder --> "1" Database : db
 SampleDataSeeder --> "1" UserRepository : users
 SampleDataSeeder --> "1" EquipmentRepository : equipment
