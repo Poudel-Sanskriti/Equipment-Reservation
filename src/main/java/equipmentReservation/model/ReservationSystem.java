@@ -325,6 +325,60 @@ public class ReservationSystem extends AbstractModel {
     }
 
     /**
+     * When a reservation's item was checked out and returned (FR-19).
+     *
+     * @param checkedOutAt when the item was handed to the borrower
+     * @param returnedAt   when the item came back, or {@code null} if it is still out
+     */
+    public record CheckoutTimes(LocalDateTime checkedOutAt, LocalDateTime returnedAt) { }
+
+    /**
+     * Returns the checkout and return times of the signed-in borrower's
+     * reservations, for the history (FR-19).
+     *
+     * @return the times keyed by reservation ID; reservations never checked out are absent
+     * @throws AuthorizationException if the signed-in user is not a borrower
+     * @throws SQLException           if the checkout records cannot be read
+     */
+    public Map<String, CheckoutTimes> getMyCheckoutTimes() throws AuthorizationException, SQLException {
+        session.requireRole(Role.BORROWER);
+        Map<String, CheckoutTimes> times = new HashMap<>();
+        try (var conn = db.getConnection();
+             var statement = conn.prepareStatement("""
+                     SELECT c.reservation_id, c.checked_out_at, c.returned_at
+                     FROM checkouts c JOIN reservations r ON r.id = c.reservation_id
+                     WHERE r.borrower = ?
+                     """)) {
+            statement.setString(1, session.getCurrentUser().getUsername());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    times.put(rows.getString(1),
+                            new CheckoutTimes(time(rows.getString(2)), time(rows.getString(3))));
+                }
+            }
+        }
+        return times;
+    }
+
+    /**
+     * Reads a stored time.
+     *
+     * @param text the stored text, or {@code null}
+     * @return the time, or {@code null} if none is stored
+     * @throws SQLException if the stored text is not a valid time
+     */
+    private static LocalDateTime time(String text) throws SQLException {
+        if (text == null) {
+            return null;
+        }
+        try {
+            return DateTimes.parse(text);
+        } catch (ValidationException e) {
+            throw new SQLException("Invalid time in the database: " + text, e);
+        }
+    }
+
+    /**
      * Cancels one of the signed-in borrower's active reservations (FR-18).
      * Overdue reservations are expired first, so a reservation whose pickup
      * time has passed can no longer be cancelled. The record is kept with the

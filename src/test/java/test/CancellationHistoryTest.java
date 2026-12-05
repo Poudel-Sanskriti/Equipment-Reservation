@@ -1,16 +1,19 @@
 package test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import equipmentReservation.model.AuthorizationException;
+import equipmentReservation.model.Condition;
 import equipmentReservation.model.InvalidOperationException;
 import equipmentReservation.model.NotFoundException;
 import equipmentReservation.model.Reservation;
 import equipmentReservation.model.ReservationStatus;
 import equipmentReservation.model.ReservationSystem;
 import equipmentReservation.model.Session;
+import equipmentReservation.model.admin.CirculationService;
 import equipmentReservation.model.persistence.Database;
 import equipmentReservation.model.persistence.ReservationRepository;
 import equipmentReservation.model.persistence.SampleDataSeeder;
@@ -22,6 +25,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -132,5 +136,31 @@ class CancellationHistoryTest {
         assertEquals(30, jsmith.getPickupWindowMinutes());
         new SqliteAdminStore(db).setPickupWindowMinutes(45);
         assertEquals(45, jsmith.getPickupWindowMinutes());
+    }
+
+    @Test
+    void historyIncludesCheckoutAndReturnTimes() throws Exception {
+        Reservation done = jsmith.reserve("EQ-001", START, START.plusHours(2));
+        Reservation open = jsmith.reserve("EQ-002", START, START.plusHours(2));
+        Reservation waiting = jsmith.reserve("EQ-003", START, START.plusHours(2));
+        Reservation other = mlee.reserve("EQ-004", START, START.plusHours(2));
+        Session admin = new Session(users);
+        admin.signIn("admin1", "admin123");
+        CirculationService pickup = new CirculationService(db, admin, clockAt(START.plusMinutes(5)));
+        pickup.checkOut(done.getId());
+        pickup.checkOut(open.getId());
+        pickup.checkOut(other.getId());
+        new CirculationService(db, admin, clockAt(START.plusHours(1))).returnItem(done.getId(), Condition.GOOD);
+
+        Map<String, ReservationSystem.CheckoutTimes> times = jsmith.getMyCheckoutTimes();
+        assertEquals(new ReservationSystem.CheckoutTimes(START.plusMinutes(5), START.plusHours(1)),
+                times.get(done.getId()));
+        assertEquals(new ReservationSystem.CheckoutTimes(START.plusMinutes(5), null), times.get(open.getId()));
+        assertFalse(times.containsKey(waiting.getId()));
+        assertFalse(times.containsKey(other.getId()));
+    }
+
+    private static Clock clockAt(LocalDateTime time) {
+        return Clock.fixed(time.atZone(ZONE).toInstant(), ZONE);
     }
 }

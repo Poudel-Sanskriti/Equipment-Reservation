@@ -14,6 +14,7 @@ import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -42,7 +43,8 @@ public class MyReservationsView extends JFrameView {
     private final JTable table = Ui.table("Reservation", "Item", "Start", "End", "Pick up by", "Status");
 
     /** History tab: every reservation, newest first. */
-    private final JTable history = Ui.table("Reservation", "Item", "Start", "End", "Status");
+    private final JTable history = Ui.table("Reservation", "Item", "Start", "End", "Status",
+            "Checked out", "Returned");
 
     /** The two tabs. */
     private final JTabbedPane tabs = new JTabbedPane();
@@ -115,8 +117,10 @@ public class MyReservationsView extends JFrameView {
      *
      * @param list          all of the borrower's reservations
      * @param windowMinutes the pickup window, used for the "Pick up by" column (FR-15)
+     * @param checkouts     checkout and return times keyed by reservation ID, for the History tab
      */
-    public void showReservations(List<Reservation> list, int windowMinutes) {
+    public void showReservations(List<Reservation> list, int windowMinutes,
+            Map<String, ReservationSystem.CheckoutTimes> checkouts) {
         DefaultTableModel active = (DefaultTableModel) table.getModel();
         active.setRowCount(0);
         activeRows.clear();
@@ -136,8 +140,11 @@ public class MyReservationsView extends JFrameView {
         List<Reservation> all = new ArrayList<>(list);
         all.sort(Comparator.comparing(Reservation::getStart).thenComparing(Reservation::getId).reversed());
         for (Reservation r : all) {
+            ReservationSystem.CheckoutTimes times = checkouts.get(r.getId());
             past.addRow(new Object[] {r.getId(), itemText(r), DateTimes.format(r.getStart()),
-                DateTimes.format(r.getEnd()), Ui.pretty(r.getStatus())});
+                DateTimes.format(r.getEnd()), Ui.pretty(r.getStatus()),
+                times == null ? NOT_YET : DateTimes.format(times.checkedOutAt()),
+                times == null || times.returnedAt() == null ? NOT_YET : DateTimes.format(times.returnedAt())});
         }
         Ui.fitColumns(table);
         Ui.fitColumns(history);
