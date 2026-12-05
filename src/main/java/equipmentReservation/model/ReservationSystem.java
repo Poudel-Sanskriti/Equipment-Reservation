@@ -4,6 +4,7 @@ import equipmentReservation.model.admin.CirculationService;
 import equipmentReservation.model.persistence.Database;
 import equipmentReservation.model.persistence.EquipmentRepository;
 import equipmentReservation.model.persistence.ReservationRepository;
+import equipmentReservation.model.persistence.SqliteAdminStore;
 import equipmentReservation.util.DateTimes;
 import java.awt.event.ActionEvent;
 import java.sql.SQLException;
@@ -17,6 +18,9 @@ import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.TreeSet;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The main model the controllers talk to: catalog search (FR-03 to FR-05),
@@ -32,9 +36,15 @@ public class ReservationSystem extends AbstractModel {
     /** Most active reservations one borrower may hold at once (FR-10). */
     public static final int MAX_ACTIVE = 3;
 
+    /** How often the expiration timer runs, in seconds (FR-16). */
+    public static final int TIMER_SECONDS = 60;
+
 
     /** Command sent to listeners after a reservation is created. */
     public static final String RESERVATION_ADDED = "reservationAdded";
+
+    /** Event command fired when existing reservations change status, e.g. when they expire (FR-16). */
+    public static final String RESERVATIONS_CHANGED = "reservationsChanged";
 
     /** Where all data is stored. */
     private final Database db;
@@ -47,6 +57,12 @@ public class ReservationSystem extends AbstractModel {
 
     /** Loads and saves reservations. */
     private final ReservationRepository reservations;
+
+    /** Expires reservations that were not picked up in time. */
+    private final ExpirationService expiration;
+
+    /** Runs {@link #expireOverdue()} every minute while the application is open. */
+    private ScheduledExecutorService expirationTimer;
 
     /** Source of the current time; replaceable in tests. */
     private final Clock clock;
@@ -74,6 +90,7 @@ public class ReservationSystem extends AbstractModel {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.equipment = new EquipmentRepository(db);
         this.reservations = new ReservationRepository(db);
+        this.expiration = new ExpirationService(reservations, new SqliteAdminStore(db), this.clock);
     }
 
     /**
@@ -170,8 +187,10 @@ public class ReservationSystem extends AbstractModel {
         }
         User borrower = session.getCurrentUser();
         Reservation[] created = new Reservation[1];
+        int[] expired = new int[1];
         try {
             db.inTransaction(conn -> {
+                expired[0] = expiration.expireOverdue(conn);
                 Equipment item = equipment.findById(conn, equipmentId);
                 String unavailable = unavailableReason(item);
                 if (unavailable != null) {
@@ -201,6 +220,9 @@ public class ReservationSystem extends AbstractModel {
             throw e;
         } catch (Exception e) {
             throw new IllegalStateException(e);
+        }
+        if (expired[0] > 0) {
+            notifyChanged(new ModelEvent(this, ActionEvent.ACTION_PERFORMED, RESERVATIONS_CHANGED));
         }
         notifyChanged(new ModelEvent(this, ActionEvent.ACTION_PERFORMED, RESERVATION_ADDED));
         return created[0];
@@ -250,6 +272,57 @@ public class ReservationSystem extends AbstractModel {
      */
     public List<Reservation> getMyReservations() throws AuthorizationException, SQLException {
         session.requireRole(Role.BORROWER);
+        expireOverdue();
         return reservations.findByBorrower(session.getCurrentUser().getUsername());
+    }
+
+    /**
+     * Expires every reservation whose pickup deadline has passed (FR-16, FR-38)
+     * and tells the screens if anything changed. Runs at startup, before
+     * reserving and listing reservations, and every minute on a timer.
+     *
+     * @return how many reservations were expired
+     * @throws SQLException if the database operation fails
+     */
+    public int expireOverdue() throws SQLException {
+        int[] expired = new int[1];
+        db.<RuntimeException>inTransaction(conn -> expired[0] = expiration.expireOverdue(conn));
+        if (expired[0] > 0) {
+            notifyChanged(new ModelEvent(this, ActionEvent.ACTION_PERFORMED, RESERVATIONS_CHANGED));
+        }
+        return expired[0];
+    }
+
+    /**
+     * Starts checking for expired reservations every minute on a background
+     * daemon thread (FR-16). A failed check is reported and the timer keeps
+     * running. Calling it again while running does nothing.
+     */
+    public synchronized void startExpirationTimer() {
+        if (expirationTimer != null) {
+            return;
+        }
+        expirationTimer = Executors.newSingleThreadScheduledExecutor(task -> {
+            Thread thread = new Thread(task, "expiration");
+            thread.setDaemon(true);
+            return thread;
+        });
+        expirationTimer.scheduleAtFixedRate(() -> {
+            try {
+                expireOverdue();
+            } catch (Exception e) {
+                System.err.println("Expiration check failed: " + e.getMessage());
+            }
+        }, TIMER_SECONDS, TIMER_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Stops the expiration timer. Safe to call when it is not running.
+     */
+    public synchronized void stopExpirationTimer() {
+        if (expirationTimer != null) {
+            expirationTimer.shutdownNow();
+            expirationTimer = null;
+        }
     }
 }

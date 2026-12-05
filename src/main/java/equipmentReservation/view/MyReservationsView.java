@@ -17,6 +17,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -118,14 +119,22 @@ public class MyReservationsView extends JFrameView {
     }
 
     /**
-     * Reloads the list when a reservation is created.
+     * Reloads the list when a reservation is created or changes status, for
+     * example when the expiration timer expires one (FR-16). Events from the
+     * timer thread are moved to the Swing event thread.
      *
      * @param e the change event
      */
     @Override
     public void modelChanged(ModelEvent e) {
-        if (ReservationSystem.RESERVATION_ADDED.equals(e.getActionCommand())) {
-            send("refresh");
+        String command = e.getActionCommand();
+        if (ReservationSystem.RESERVATION_ADDED.equals(command)
+                || ReservationSystem.RESERVATIONS_CHANGED.equals(command)) {
+            if (SwingUtilities.isEventDispatchThread()) {
+                send("refresh");
+            } else {
+                SwingUtilities.invokeLater(() -> send("refresh"));
+            }
         }
     }
 }

@@ -47,6 +47,12 @@ public final class Main {
 
         Session session = new Session(new UserRepository(db));
         ReservationSystem system = new ReservationSystem(db, session);
+        try {
+            system.expireOverdue(); // startup sweep (FR-38)
+        } catch (SQLException e) {
+            System.err.println("Expiration check failed: " + e.getMessage());
+        }
+        system.startExpirationTimer();
         SwingUtilities.invokeLater(() -> {
             Theme.install();
             new AppNavigator(session, system, Clock.systemDefaultZone(), db).showLogin();
