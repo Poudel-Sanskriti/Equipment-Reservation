@@ -83,6 +83,9 @@ public final class SqliteAdminStore implements EquipmentAdminStore, SettingsStor
             if (!existing.isOperational() && item.isOperational()) {
                 throw new InvalidOperationException("Use Return to Service to restore this item.");
             }
+            if (existing.getOperationalStatus() != item.getOperationalStatus() && isCheckedOut(connection, item.getId())) {
+                throw new InvalidOperationException("Record the return before changing this item's status.");
+            }
             equipment.save(connection, item);
         });
     }
@@ -163,5 +166,25 @@ public final class SqliteAdminStore implements EquipmentAdminStore, SettingsStor
                 statement.executeUpdate();
             }
         });
+    }
+
+    /**
+     * Checks whether an item has an open checkout.
+     *
+     * @param connection the open connection
+     * @param id the equipment ID
+     * @return true if the item is checked out and not yet returned
+     * @throws SQLException if the checkout records cannot be read
+     */
+    private static boolean isCheckedOut(Connection connection, String id) throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                SELECT 1 FROM checkouts c JOIN reservations r ON r.id = c.reservation_id
+                WHERE r.equipment_id = ? AND c.returned_at IS NULL
+                """)) {
+            statement.setString(1, id);
+            try (var rows = statement.executeQuery()) {
+                return rows.next();
+            }
+        }
     }
 }

@@ -2,7 +2,9 @@ package test;
 
 import equipmentReservation.model.AuthorizationException;
 import equipmentReservation.model.Condition;
+import equipmentReservation.model.Equipment;
 import equipmentReservation.model.InvalidOperationException;
+import equipmentReservation.model.OperationalStatus;
 import equipmentReservation.model.Reservation;
 import equipmentReservation.model.ReservationStatus;
 import equipmentReservation.model.ReservationSystem;
@@ -142,11 +144,36 @@ class CirculationServiceTest {
         assertThrows(AuthorizationException.class, () -> borrowerAdmin.openMaintenance(ITEM, "Inspection", List.of()));
     }
 
+    @Test
+    void statusCannotBeEditedWhileCheckedOut() throws Exception {
+        Reservation r = borrower.reserve(ITEM, START, START.plusHours(1));
+        CirculationService admin = service(START);
+        admin.checkOut(r.getId());
+        SqliteAdminStore store = new SqliteAdminStore(database);
+        Equipment item = equipment.findById(ITEM);
+
+        InvalidOperationException error = assertThrows(InvalidOperationException.class,
+                () -> store.update(copy(item, item.getName(), OperationalStatus.NON_OPERATIONAL)));
+        assertEquals("Record the return before changing this item's status.", error.getMessage());
+        assertTrue(equipment.findById(ITEM).isOperational());
+
+        store.update(copy(item, "Renamed while out", OperationalStatus.OPERATIONAL));
+        assertEquals("Renamed while out", equipment.findById(ITEM).getName());
+
+        admin.returnItem(r.getId(), Condition.GOOD);
+        store.update(copy(item, item.getName(), OperationalStatus.NON_OPERATIONAL));
+        assertFalse(equipment.findById(ITEM).isOperational());
+    }
+
     private CirculationService service(LocalDateTime time) {
         return new CirculationService(database, session, clock(time));
     }
 
     private static Clock clock(LocalDateTime time) {
         return Clock.fixed(time.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    }
+
+    private static Equipment copy(Equipment item, String name, OperationalStatus status) throws ValidationException {
+        return new Equipment(item.getId(), name, item.getCategory(), item.getDescription(), item.getCondition(), status);
     }
 }
