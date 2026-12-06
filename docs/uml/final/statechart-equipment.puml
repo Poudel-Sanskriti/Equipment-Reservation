@@ -1,0 +1,42 @@
+' Hand-written statechart, checked against the code and the SRS. Edit this file, then render: plantuml -tsvg -tpng statechart-equipment.puml
+@startuml
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+left to right direction
+title Equipment statechart (OperationalStatus, checkout and maintenance)
+
+state "Operational" as Op
+state "Checked out" as Out
+state "Non-operational" as NonOp
+state "Maintenance\n(operational item)" as MOp
+state "Maintenance\n(non-operational item)" as MNon
+
+[*] --> Op : add equipment [Operational]
+[*] --> NonOp : add equipment [Non-operational]
+Op --> Out : checkOut [active reservation,\nwithin pickup window]
+Out --> Op : returnItem [Good or Fair]
+Out --> NonOp : returnItem [Damaged]
+Op --> NonOp : edit status [Non-operational]
+NonOp --> Op : returnToService [Good or Fair]
+Op --> MOp : openMaintenance\n[reason, affected reservations confirmed]
+MOp --> Op : closeMaintenance
+NonOp --> MNon : openMaintenance\n[reason, affected reservations confirmed]
+MOp --> MNon : edit status [Non-operational]
+MNon --> NonOp : closeMaintenance
+note right of NonOp
+  Cannot be reserved or checked out:
+  non-operational, checked out,
+  or under maintenance (FR-09)
+end note
+note right of Out
+  Status cannot be edited while checked out:
+  record the return first (Damaged makes
+  the item Non-operational, FR-29)
+end note
+note right of MNon
+  Edit cannot set Operational:
+  only Return to Service can (FR-23).
+  Closing maintenance keeps the status.
+end note
+
+@enduml

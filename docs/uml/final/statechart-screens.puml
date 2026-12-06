@@ -1,0 +1,61 @@
+' Hand-written statechart, checked against the code and the SRS. Edit this file, then render: plantuml -tsvg -tpng statechart-screens.puml
+@startuml
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+left to right direction
+title User interface statechart (windows and pop-up dialogs)
+
+state "Sign In" as Login
+state "Equipment Catalog\n(borrower)" as Cat
+state "Equipment Catalog\n(administrator)" as Adm
+state "Reserve Equipment\n(dialog)" as Res
+state "My Reservations\n[Active | History with\ncheckout and return times]" as Mine
+state "Cancel Reservation\n(pop-up)" as Conf
+state "Equipment Management" as Eq
+state "Add / Edit Equipment\n(pop-up form)" as EqForm
+state "Return to Service\n(pop-up, Good or Fair)" as Rts
+state "Checkout & Return\n[Checkout | Return | Overdue]" as Circ
+state "Damaged Return\n(pop-up)" as Dmg
+state "Maintenance" as Mnt
+state "Confirm Maintenance\n(pop-up, affected reservations)" as MntConf
+state "Pickup Settings\n(pop-up)" as Set
+
+[*] --> Login : app starts\n/ expire overdue
+Login --> Login : invalid credentials\n/ show error
+Login --> Cat : signIn [borrower]
+Login --> Adm : signIn [admin]
+Login --> [*] : Exit
+Cat --> Res : Reserve Selected… / double-click\n[operational, available]
+Res --> Res : invalid input or overlap\n/ show error
+Res --> Cat : confirm ok / show confirmation\nor Cancel
+Cat --> Mine : My Reservations
+Cat --> Cat : Search or Clear / filter items,\nshow period availability\n(bad period: field in red)
+Mine --> Conf : Cancel Selected Reservation\n[active row selected]
+Conf --> Mine : Yes / cancel(id)\nor No
+Mine --> Cat : Back to Catalog
+Adm --> Adm : Search or Clear / filter items,\nshow period availability\n(bad period: field in red)
+Adm --> Eq : Equipment…
+Eq --> Adm : Close
+Eq --> EqForm : Add, or Edit [row selected]
+EqForm --> EqForm : OK, rejected\n/ error pop-up
+EqForm --> Eq : OK, saved\nor Cancel
+Eq --> Rts : Return to Service\n[non-operational row selected]
+Rts --> Eq : OK / returnToService\n(error pop-up if rejected)\nor Cancel
+Adm --> Circ : Checkout & Return…
+Circ --> Adm : Close
+Circ --> Circ : Find, Check Out Selected,\nRecord Return [Good or Fair], Refresh\n/ result message or error pop-up
+Circ --> Dmg : Record Return [Damaged]
+Dmg --> Circ : OK / returnItem\nor Cancel
+Adm --> Mnt : Maintenance…
+Mnt --> Adm : Close
+Mnt --> MntConf : Open Maintenance\n[item selected, reason given]
+MntConf --> Mnt : OK / openMaintenance\n(error pop-up if rejected)\nor Cancel
+Mnt --> Mnt : Close Selected\n/ closeMaintenance
+Adm --> Set : Settings…
+Set --> Set : OK, not a whole number\nfrom 1 to 1440 / error pop-up
+Set --> Adm : OK [1–1440] or Cancel
+Cat --> Login : Sign out
+Mine --> Login : Sign out
+Adm --> Login : Sign out
+
+@enduml

@@ -1,0 +1,417 @@
+@startuml
+set separator none
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+top to bottom direction
+title Model package: domain, services, exceptions and persistence
+
+package "equipmentReservation.model" {
+  abstract class "AbstractModel" as AbstractModel {
+    - listeners: List<ModelListener>
+    # AbstractModel()
+    + addModelListener(ModelListener): void
+    + removeModelListener(ModelListener): void
+    + notifyChanged(ModelEvent): void
+  }
+  class "AuthorizationException" as AuthorizationException <<exception>> {
+    {static} - serialVersionUID: long
+    + AuthorizationException(String)
+  }
+  class "Checks" as Checks {
+    - Checks()
+    {static} ~ requireText(String, String): String throws ValidationException
+    {static} ~ requireValue(T, String): T throws ValidationException
+  }
+  enum "Condition" as Condition {
+    GOOD
+    FAIR
+    DAMAGED
+  }
+  class "ConflictException" as ConflictException <<exception>> {
+    {static} - serialVersionUID: long
+    + ConflictException(String)
+  }
+  class "Equipment" as Equipment {
+    - id: String
+    - name: String
+    - category: String
+    - description: String
+    - condition: Condition
+    - operationalStatus: OperationalStatus
+    + Equipment(String, String, String, String, Condition, OperationalStatus) throws ValidationException
+    + getId(): String
+    + getName(): String
+    + getCategory(): String
+    + getDescription(): String
+    + getCondition(): Condition
+    + getOperationalStatus(): OperationalStatus
+    + isOperational(): boolean
+  }
+  class "ExpirationService" as ExpirationService {
+    {static} + DEFAULT_WINDOW_MINUTES: int
+    - reservations: ReservationRepository
+    - settings: SqliteAdminStore
+    - clock: Clock
+    + ExpirationService(ReservationRepository, SqliteAdminStore, Clock)
+    {static} + pickupDeadline(Reservation, int): LocalDateTime
+    + expireOverdue(Connection): int throws SQLException
+  }
+  class "InvalidOperationException" as InvalidOperationException <<exception>> {
+    {static} - serialVersionUID: long
+    + InvalidOperationException(String)
+  }
+  interface "Model" as Model {
+    {abstract} + notifyChanged(ModelEvent): void
+  }
+  class "ModelEvent" as ModelEvent {
+    {static} - serialVersionUID: long
+    + ModelEvent(Object, int, String)
+  }
+  interface "ModelListener" as ModelListener {
+    {abstract} + modelChanged(ModelEvent): void
+  }
+  class "NotFoundException" as NotFoundException <<exception>> {
+    {static} - serialVersionUID: long
+    + NotFoundException(String)
+  }
+  enum "OperationalStatus" as OperationalStatus {
+    OPERATIONAL
+    NON_OPERATIONAL
+  }
+  class "Reservation" as Reservation {
+    - id: String
+    - borrower: User
+    - item: Equipment
+    - start: LocalDateTime
+    - end: LocalDateTime
+    - createdAt: LocalDateTime
+    - status: ReservationStatus
+    + Reservation(String, User, Equipment, LocalDateTime, LocalDateTime, LocalDateTime) throws ValidationException
+    {static} + restore(String, User, Equipment, LocalDateTime, LocalDateTime, LocalDateTime, ReservationStatus): Reservation throws ValidationException
+    + getId(): String
+    + getBorrower(): User
+    + getItem(): Equipment
+    + getStart(): LocalDateTime
+    + getEnd(): LocalDateTime
+    + getCreatedAt(): LocalDateTime
+    + getStatus(): ReservationStatus
+    + isActive(): boolean
+    + overlaps(LocalDateTime, LocalDateTime): boolean
+  }
+  class "ReservationConflictException" as ReservationConflictException <<exception>> {
+    {static} - serialVersionUID: long
+    + ReservationConflictException(String)
+  }
+  enum "ReservationStatus" as ReservationStatus {
+    ACTIVE
+    CHECKED_OUT
+    COMPLETED
+    CANCELLED
+    EXPIRED
+  }
+  class "ReservationSystem" as ReservationSystem {
+    {static} + MAX_DAYS: int
+    {static} + MAX_ACTIVE: int
+    {static} + TIMER_SECONDS: int
+    {static} + RESERVATION_ADDED: String
+    {static} + RESERVATIONS_CHANGED: String
+    - db: Database
+    - session: Session
+    - equipment: EquipmentRepository
+    - reservations: ReservationRepository
+    - expiration: ExpirationService
+    - expirationTimer: ScheduledExecutorService
+    - clock: Clock
+    + ReservationSystem(Database, Session)
+    + ReservationSystem(Database, Session, Clock)
+    + getSession(): Session
+    + searchCatalog(String, String): List<Equipment> throws AuthorizationException, SQLException
+    + getCategories(): List<String> throws AuthorizationException, SQLException
+    + reserve(String, LocalDateTime, LocalDateTime): Reservation throws AuthorizationException, ValidationException, NotFoundException, ReservationConflictException, SQLException
+    + getEquipmentRestrictions(List<Equipment>): Map<String, String> throws SQLException
+    + checkAvailability(List<Equipment>, LocalDateTime, LocalDateTime): Map<String, String> throws AuthorizationException, ValidationException, SQLException
+    {static} + unavailableReason(Equipment): String
+    + getMyReservations(): List<Reservation> throws AuthorizationException, SQLException
+    + getMyCheckoutTimes(): Map<String, ReservationSystem.CheckoutTimes> throws AuthorizationException, SQLException
+    {static} - time(String): LocalDateTime throws SQLException
+    + cancel(String): void throws AuthorizationException, NotFoundException, InvalidOperationException, SQLException
+    + getPickupWindowMinutes(): int throws SQLException
+    {static} - statusText(ReservationStatus): String
+    + expireOverdue(): int throws SQLException
+    + startExpirationTimer(): void
+    + stopExpirationTimer(): void
+  }
+  class "ReservationSystem.CheckoutTimes" as ReservationSystem_CheckoutTimes <<record>> {
+    - checkedOutAt: LocalDateTime
+    - returnedAt: LocalDateTime
+    + CheckoutTimes(LocalDateTime, LocalDateTime)
+    + checkedOutAt(): LocalDateTime
+    + returnedAt(): LocalDateTime
+  }
+  enum "Role" as Role {
+    BORROWER
+    ADMIN
+  }
+  class "Session" as Session {
+    {static} + INVALID_CREDENTIALS: String
+    {static} + SIGNED_IN: String
+    {static} + SIGNED_OUT: String
+    - users: UserRepository
+    - currentUser: User
+    + Session(UserRepository)
+    + signIn(String, String): User throws ValidationException, AuthorizationException, SQLException
+    + signOut(): void
+    + getCurrentUser(): User
+    + isSignedIn(): boolean
+    + requireSignedIn(): void throws AuthorizationException
+    + requireRole(Role): void throws AuthorizationException
+  }
+  class "User" as User {
+    - username: String
+    - passwordHash: String
+    - salt: String
+    - role: Role
+    + User(String, String, String, Role) throws ValidationException
+    + getUsername(): String
+    + getPasswordHash(): String
+    + getSalt(): String
+    + getRole(): Role
+    + isAdmin(): boolean
+  }
+  class "ValidationException" as ValidationException <<exception>> {
+    {static} - serialVersionUID: long
+    + ValidationException(String)
+  }
+}
+
+package "equipmentReservation.model.admin" {
+  class "CirculationService" as CirculationService {
+    - db: Database
+    - session: Session
+    - clock: Clock
+    - reservations: ReservationRepository
+    - equipment: EquipmentRepository
+    - settings: SqliteAdminStore
+    + CirculationService(Database, Session, Clock)
+    + search(String, ReservationStatus): List<CirculationService.Pickup> throws Exception
+    + checkOut(String): LocalDateTime throws Exception
+    + returnItem(String, Condition): LocalDateTime throws Exception
+    + openCheckouts(): List<CirculationService.OpenCheckout> throws Exception
+    + affectedReservations(String): List<Reservation> throws Exception
+    + openMaintenance(String, String, List<String>): void throws Exception
+    + closeMaintenance(long): void throws Exception
+    + openMaintenance(): List<CirculationService.Maintenance> throws Exception
+    {static} + equipmentRestriction(Connection, String): String throws SQLException
+    - affectedReservations(Connection, String): List<Reservation> throws Exception
+    - window(Connection): int throws SQLException
+    - now(): LocalDateTime
+    {static} - pickup(Reservation, int, LocalDateTime): CirculationService.Pickup
+    {static} - matches(String, String): boolean
+    {static} - execute(Connection, String, String...): int throws SQLException
+  }
+  class "CirculationService.Maintenance" as CirculationService_Maintenance <<record>> {
+    - id: long
+    - equipmentId: String
+    - reason: String
+    - startedAt: String
+    + Maintenance(long, String, String, String)
+    + id(): long
+    + equipmentId(): String
+    + reason(): String
+    + startedAt(): String
+  }
+  class "CirculationService.OpenCheckout" as CirculationService_OpenCheckout <<record>> {
+    - reservation: Reservation
+    - checkoutTime: LocalDateTime
+    - overdue: Duration
+    + OpenCheckout(Reservation, LocalDateTime, Duration)
+    + reservation(): Reservation
+    + checkoutTime(): LocalDateTime
+    + overdue(): Duration
+  }
+  class "CirculationService.Pickup" as CirculationService_Pickup <<record>> {
+    - reservation: Reservation
+    - deadline: LocalDateTime
+    - status: ReservationStatus
+    + Pickup(Reservation, LocalDateTime, ReservationStatus)
+    + reservation(): Reservation
+    + deadline(): LocalDateTime
+    + status(): ReservationStatus
+  }
+  interface "EquipmentAdminStore" as EquipmentAdminStore {
+    {abstract} + find(String): Equipment throws Exception
+    {abstract} + findAll(): List<Equipment> throws Exception
+    {abstract} + insert(Equipment): void throws Exception
+    {abstract} + update(Equipment): void throws Exception
+    {abstract} + returnToService(String, Condition, String, Instant): Equipment throws Exception
+  }
+  class "EquipmentService" as EquipmentService {
+    - store: EquipmentAdminStore
+    - currentUser: Supplier<User>
+    - clock: Clock
+    + EquipmentService(EquipmentAdminStore, Supplier<User>, Clock)
+    - requireSignIn(): User throws AuthorizationException
+    - requireAdmin(): User throws AuthorizationException
+    - requireId(String): String throws ValidationException
+    - checkedEquipment(Equipment): Equipment throws ValidationException
+    + addEquipment(Equipment): void throws Exception
+    + updateEquipment(Equipment): void throws Exception
+    + getEquipment(String): Equipment throws Exception
+    + listEquipment(): List<Equipment> throws Exception
+    + listCategories(): List<String> throws Exception
+    + returnToService(String, Condition): Equipment throws Exception
+    - equipmentChanged(): void
+  }
+  class "SettingsService" as SettingsService {
+    - store: SettingsStore
+    - currentUser: Supplier<User>
+    + SettingsService(SettingsStore, Supplier<User>)
+    + getPickupWindowMinutes(): int throws Exception
+    + setPickupWindowMinutes(int): void throws Exception
+    - requireSignIn(): User throws AuthorizationException
+  }
+  interface "SettingsStore" as SettingsStore {
+    {abstract} + getPickupWindowMinutes(): Integer throws Exception
+    {abstract} + setPickupWindowMinutes(int): void throws Exception
+  }
+}
+
+package "equipmentReservation.model.persistence" {
+  class "Database" as Database {
+    {static} - BUSY_TIMEOUT_MS: int
+    {static} - TABLES: List<String>
+    {static} - SCHEMA: List<String>
+    - url: String
+    + Database(String)
+    + getConnection(): Connection throws SQLException
+    + createSchema(): void throws SQLException
+    + inTransaction(TransactionWork<E>): void throws SQLException, E
+  }
+  class "EquipmentRepository" as EquipmentRepository {
+    - db: Database
+    + EquipmentRepository(Database)
+    + save(Equipment): void throws SQLException
+    + save(Connection, Equipment): void throws SQLException
+    + findById(String): Equipment throws NotFoundException, SQLException
+    + findById(Connection, String): Equipment throws NotFoundException, SQLException
+    + findAll(): List<Equipment> throws SQLException
+    + findAll(Connection): List<Equipment> throws SQLException
+  }
+  class "ReservationRepository" as ReservationRepository {
+    {static} - SELECT: String
+    - db: Database
+    + ReservationRepository(Database)
+    + save(Reservation): void throws SQLException
+    + save(Connection, Reservation): void throws SQLException
+    + findAll(Connection): List<Reservation> throws SQLException
+    + findById(String): Reservation throws NotFoundException, SQLException
+    + findById(Connection, String): Reservation throws NotFoundException, SQLException
+    + findActiveByEquipment(String): List<Reservation> throws SQLException
+    + findActiveByEquipment(Connection, String): List<Reservation> throws SQLException
+    + findByBorrower(String): List<Reservation> throws SQLException
+    + findByBorrower(Connection, String): List<Reservation> throws SQLException
+    + nextId(Connection): String throws SQLException
+    - query(Connection, String, String): List<Reservation> throws SQLException
+    - map(ResultSet): Reservation throws SQLException
+  }
+  class "Rows" as Rows {
+    - Rows()
+    {static} ~ user(ResultSet, String): User throws SQLException
+    {static} ~ equipment(ResultSet, String): Equipment throws SQLException
+    {static} ~ time(ResultSet, String): LocalDateTime throws SQLException
+  }
+  class "SampleDataSeeder" as SampleDataSeeder {
+    {static} - ACCOUNTS: List<String[]>
+    {static} - ITEMS: List<String[]>
+    - db: Database
+    - users: UserRepository
+    - equipment: EquipmentRepository
+    + SampleDataSeeder(Database)
+    + seedIfEmpty(): void throws SQLException
+    {static} - hasUsers(Connection): boolean throws SQLException
+  }
+  class "SqliteAdminStore" as SqliteAdminStore {
+    - database: Database
+    - equipment: EquipmentRepository
+    + SqliteAdminStore(Database)
+    + find(String): Equipment throws SQLException
+    + findAll(): List<Equipment> throws SQLException
+    + insert(Equipment): void throws SQLException, ConflictException
+    + update(Equipment): void throws Exception
+    + returnToService(String, Condition, String, Instant): Equipment throws Exception
+    + getPickupWindowMinutes(): Integer throws SQLException
+    + getPickupWindowMinutes(Connection): Integer throws SQLException
+    + setPickupWindowMinutes(int): void throws SQLException
+    {static} - isCheckedOut(Connection, String): boolean throws SQLException
+  }
+  interface "TransactionWork<E extends Exception>" as TransactionWork {
+    {abstract} + run(Connection): void throws SQLException, E
+  }
+  class "UserRepository" as UserRepository {
+    - db: Database
+    + UserRepository(Database)
+    + save(User): void throws SQLException
+    + save(Connection, User): void throws SQLException
+    + findByUsername(String): User throws NotFoundException, SQLException
+    + findByUsername(Connection, String): User throws NotFoundException, SQLException
+  }
+}
+
+class ActionEvent <<Java library>>
+class Exception <<Java library>>
+AbstractModel ..|> Model
+AbstractModel --> "*" ModelListener : listeners
+AuthorizationException --|> Exception
+CirculationService --> "1" Database : db
+CirculationService --> "1" Session : session
+CirculationService --> "1" ReservationRepository : reservations
+CirculationService --> "1" EquipmentRepository : equipment
+CirculationService --> "1" SqliteAdminStore : settings
+CirculationService +-- CirculationService_Maintenance
+CirculationService_OpenCheckout --> "1" Reservation : reservation
+CirculationService +-- CirculationService_OpenCheckout
+CirculationService_Pickup --> "1" Reservation : reservation
+CirculationService +-- CirculationService_Pickup
+ConflictException --|> Exception
+Equipment --|> AbstractModel
+EquipmentRepository --> "1" Database : db
+EquipmentService --|> AbstractModel
+EquipmentService --> "1" EquipmentAdminStore : store
+EquipmentService --> "1" User : currentUser
+ExpirationService --> "1" ReservationRepository : reservations
+ExpirationService --> "1" SqliteAdminStore : settings
+InvalidOperationException --|> Exception
+ModelEvent --|> ActionEvent
+NotFoundException --|> Exception
+Reservation --|> AbstractModel
+Reservation --> "1" User : borrower
+Reservation --> "1" Equipment : item
+ReservationConflictException --|> Exception
+ReservationRepository --> "1" Database : db
+ReservationSystem --|> AbstractModel
+ReservationSystem --> "1" Database : db
+ReservationSystem --> "1" Session : session
+ReservationSystem --> "1" EquipmentRepository : equipment
+ReservationSystem --> "1" ReservationRepository : reservations
+ReservationSystem --> "1" ExpirationService : expiration
+ReservationSystem +-- ReservationSystem_CheckoutTimes
+SampleDataSeeder --> "1" Database : db
+SampleDataSeeder --> "1" UserRepository : users
+SampleDataSeeder --> "1" EquipmentRepository : equipment
+Session --|> AbstractModel
+Session --> "1" UserRepository : users
+Session --> "1" User : currentUser
+SettingsService --|> AbstractModel
+SettingsService --> "1" SettingsStore : store
+SettingsService --> "1" User : currentUser
+SqliteAdminStore ..|> EquipmentAdminStore
+SqliteAdminStore ..|> SettingsStore
+SqliteAdminStore --> "1" Database : database
+SqliteAdminStore --> "1" EquipmentRepository : equipment
+User --|> AbstractModel
+UserRepository --> "1" Database : db
+ValidationException --|> Exception
+
+@enduml

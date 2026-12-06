@@ -1,0 +1,25 @@
+' Hand-written statechart, checked against the code and the SRS. Edit this file, then render: plantuml -tsvg -tpng statechart-maintenance.puml
+@startuml
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+left to right direction
+title MaintenanceRecord statechart
+
+state "Open" as Open
+state "Closed" as Closed
+
+[*] --> Open : openMaintenance(item, reason, confirmed)\n[admin, reason given, item not checked out\nand not already under maintenance,\naffected reservations confirmed]\n/ record item, reason, start time
+Open --> Closed : closeMaintenance(id) [admin]\n/ record return-to-service time
+Closed --> [*]
+note right of Open
+  While open: the item cannot be reserved
+  or checked out (FR-32); its reservations stay
+  and still cancel and expire normally (FR-34)
+end note
+note right of Closed
+  Closing does not cancel reservations
+  and does not change the item's
+  operational status (FR-33)
+end note
+
+@enduml
