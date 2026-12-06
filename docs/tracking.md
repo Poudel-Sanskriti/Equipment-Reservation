@@ -33,8 +33,8 @@ repetitions count as 50 tests. Requirements are those listed in each increment's
 | 22 | Equipment + settings UI | 2026-11-30 | `8f64e68` | 🟢 | 103/103 | FR-15, FR-20 to FR-23, NFR-04 | ✅ | |
 | 23 | Checkout/return UI | 2026-11-30 | `6aea9af` | 🟢 | 108/108 | FR-24 to FR-30 | ✅ | |
 | 24 | Maintenance UI | 2026-11-30 | `6aea9af` | 🟢 | 108/108 | FR-31 to FR-34 | ✅ | |
-| 25 | Performance | 2026-12-05 | `7bb42be` | 🟢 | 192/192 | NFR-03 | ✅ | macOS: slowest search 0.13 s, slowest reservation check 0.035 s (🟢 ≤ 1 s) |
-| 26 | Acceptance tests | 2026-12-05 | `8969812` | 🟢 | 191/191 | SRS §7, all FR/NFR | 🟨 | AT-01 to AT-12: 12/12 PASS on macOS; Windows run pending |
+| 25 | Performance | 2026-12-05 | `7bb42be` | 🟢 | 192/192 | NFR-03 | ✅ | Slowest search / reservation check: macOS 0.13 s / 0.035 s, Windows 0.47 s / 0.064 s (🟢 ≤ 1 s) |
+| 26 | Acceptance tests | 2026-12-05 | `91d0edc` | 🟢 | 192/192 | SRS §7, all FR/NFR | ✅ | AT-01 to AT-12: 12/12 PASS on macOS (`7bb42be`) and 12/12 PASS on Windows 11 (`91d0edc`) |
 | 27 | Final docs | 2026-12-06 | `3eb82af` | 🟢 | 192/192 | Professor deliverables 1–10 | 🟨 | Final UML and statecharts, README, architecture write-up, Javadoc (0 warnings) done; archive pending |
 
 ## Success metrics now
@@ -45,5 +45,5 @@ repetitions count as 50 tests. Requirements are those listed in each increment's
 | JUnit pass rate | 100% at every increment; 192/192 now | 🟢 |
 | Requirements with a passing test | Every FR and NFR has a JUnit test or an acceptance test ([traceability](acceptance/traceability.md)) | 🟢 |
 | Concurrency test (FR-12), 50 repetitions | 50/50 with exactly one winner | 🟢 |
-| NFR-03 search / reservation check (1,000 items, 5,000 reservations) | macOS: 0.13 s / 0.035 s at worst | 🟢 |
-| Acceptance tests | 12/12 on macOS; Windows pending | 🟡 |
+| NFR-03 search / reservation check (1,000 items, 5,000 reservations) | At worst: macOS 0.13 s / 0.035 s, Windows 0.47 s / 0.064 s | 🟢 |
+| Acceptance tests (NFR-09: both platforms) | 12/12 on macOS and 12/12 on Windows | 🟢 |
